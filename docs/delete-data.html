@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Delete Data — Wearly</title>
+  <style>
+    :root {
+      --bg: #faf7f2;
+      --surface: #ffffff;
+      --text: #1c1917;
+      --muted: #57534e;
+      --accent: #7c4a32;
+      --soft: #f5ebe4;
+      --border: #e7e0d8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    main {
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 36px 20px 64px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 28px;
+    }
+    nav a {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.92rem;
+    }
+    h1 { margin: 12px 0 4px; font-size: 1.9rem; }
+    .meta { color: var(--muted); font-size: 0.92rem; margin-bottom: 20px; }
+    .callout {
+      background: var(--soft);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin: 16px 0 22px;
+    }
+    h2 { margin-top: 26px; font-size: 1.2rem; color: var(--accent); }
+    ol, ul { padding-left: 20px; }
+    li { margin-bottom: 6px; }
+  </style>
+</head>
+<body>
+  <main>
+    <nav><a href="./index.html">&larr; Back to Wearly Legal Center</a></nav>
+    <div class="card">
+      <h1>Delete Your Wearly Data (Keep Account)</h1>
+      <p class="meta">
+        App: <strong>Wearly — Digital Wardrobe &amp; Outfit Planner</strong> (<code>com.wearly.vxrplm</code>)
+      </p>
+
+      <div class="callout">
+        This option erases all of your wardrobe content and cloud activity records immediately while allowing
+        you to stay signed in with your Wearly account and start fresh.
+      </div>
+
+      <h2>Option 1: Delete Data Directly Inside the Wearly App</h2>
+      <ol>
+        <li>Open <strong>Wearly</strong> and ensure you are signed in.</li>
+        <li>Go to the <strong>Profile</strong> tab (Settings &amp; Profile).</li>
+        <li>Tap <strong>Delete Data Only</strong> in your account card or open <strong>Delete Account &amp; Data</strong>.</li>
+        <li>Tap <strong>Delete Data Only</strong> and confirm. All local and cloud wardrobe data will be erased immediately.</li>
+      </ol>
+
+      <h2>Option 2: Request Data Erasure via Email</h2>
+      <p>
+        If you cannot access the app, email
+        <a href="mailto:gadgetexplorerpro@gmail.com?subject=Wearly%20Data%20Deletion%20Request">gadgetexplorerpro@gmail.com</a>
+        from your Google Sign-In address with subject <code>Wearly Data Deletion Request</code>.
+        We will purge your Firestore data records within <strong>7 days</strong>.
+      </p>
+
+      <h2>What Data Is Deleted vs. Retained</h2>
+      <ul>
+        <li><strong>Deleted Immediately:</strong> All clothing items, saved outfits, wear history logs, calendar outfit plans, on-device wardrobe photo files, and Firestore <code>data_records</code> documents (sync counters reset to zero).</li>
+        <li><strong>Retained (Account Sign-In Only):</strong> Your Firebase Authentication UID, email, display name, and legal consent status remain active so you can continue using Wearly without recreating your account.</li>
+      </ul>
+
+      <h2>Need Full Account Removal?</h2>
+      <p>
+        To delete your sign-in credentials as well as all data, follow the
+        <a href="./delete-account.html">Delete Account</a> guide.
+      </p>
+    </div>
+  </main>
+</body>
+</html>

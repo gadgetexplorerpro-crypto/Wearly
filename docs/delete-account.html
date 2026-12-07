@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Delete Account — Wearly</title>
+  <style>
+    :root {
+      --bg: #faf7f2;
+      --surface: #ffffff;
+      --text: #1c1917;
+      --muted: #57534e;
+      --accent: #7c4a32;
+      --danger: #b91c1c;
+      --danger-soft: #fef2f2;
+      --border: #e7e0d8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    main {
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 36px 20px 64px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 28px;
+    }
+    nav a {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.92rem;
+    }
+    h1 { margin: 12px 0 4px; font-size: 1.9rem; }
+    .meta { color: var(--muted); font-size: 0.92rem; margin-bottom: 20px; }
+    .callout {
+      background: var(--danger-soft);
+      border: 1px solid #fecaca;
+      border-radius: 12px;
+      padding: 14px 16px;
+      color: #7f1d1d;
+      margin: 16px 0 22px;
+    }
+    h2 { margin-top: 26px; font-size: 1.2rem; color: var(--accent); }
+    ol, ul { padding-left: 20px; }
+    li { margin-bottom: 6px; }
+  </style>
+</head>
+<body>
+  <main>
+    <nav><a href="./index.html">&larr; Back to Wearly Legal Center</a></nav>
+    <div class="card">
+      <h1>Delete Your Wearly Account</h1>
+      <p class="meta">
+        App: <strong>Wearly — Digital Wardrobe &amp; Outfit Planner</strong> (<code>com.wearly.vxrplm</code>)
+      </p>
+
+      <div class="callout">
+        <strong>Immediate &amp; Permanent Action:</strong> Deleting your Wearly account permanently erases your
+        authentication profile, cloud sync records, and on-device wardrobe database and photos. This cannot be undone.
+      </div>
+
+      <h2>Option 1: Delete Directly Inside the Wearly App (Recommended)</h2>
+      <ol>
+        <li>Open <strong>Wearly</strong> on your Android device and sign in with your Google account.</li>
+        <li>Navigate to the <strong>Profile</strong> tab (Settings &amp; Profile).</li>
+        <li>Tap <strong>Delete Account &amp; Data</strong> (or tap <strong>Delete Account</strong> in your signed-in account card).</li>
+        <li>Review the summary and confirm <strong>Delete Account</strong>. If Firebase requires a recent login, complete the Google re-authentication prompt to finalize deletion.</li>
+      </ol>
+
+      <h2>Option 2: Request Account Deletion via Email</h2>
+      <p>
+        If you no longer have access to the Wearly app on your device, send a deletion request from your
+        registered Google email address to
+        <a href="mailto:gadgetexplorerpro@gmail.com?subject=Wearly%20Account%20Deletion%20Request">gadgetexplorerpro@gmail.com</a>
+        with the subject line <code>Wearly Account Deletion Request</code>. Verified requests are processed
+        within <strong>7 days</strong>.
+      </p>
+
+      <h2>What Data Is Deleted</h2>
+      <ul>
+        <li><strong>Firebase Authentication Account:</strong> Your Wearly user account UID and Google link.</li>
+        <li><strong>Cloud Firestore Records:</strong> Your <code>/users/{uid}</code> profile document, consent timestamps, and all <code>data_records</code> documents.</li>
+        <li><strong>On-Device Wardrobe Database &amp; Files:</strong> All clothing items, outfits, wear logs, calendar plans, and locally saved garment photos.</li>
+      </ul>
+
+      <h2>Retention &amp; Partial Deletion Alternative</h2>
+      <p>
+        Wearly retains <strong>no</strong> deleted account data once account deletion completes. If you wish to
+        erase your wardrobe and cloud records while keeping your Wearly account active, see our
+        <a href="./delete-data.html">Delete Data</a> instructions instead.
+      </p>
+    </div>
+  </main>
+</body>
+</html>

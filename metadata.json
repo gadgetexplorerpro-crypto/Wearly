@@ -1,0 +1,6 @@
+{
+  "name": "Wearly",
+  "description": "Complete digital wardrobe, outfit creator, rule-based outfit planner, calendar, analytics, wishlist, and travel packing assistant.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

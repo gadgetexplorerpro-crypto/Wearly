@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <files-path name="wardrobe_photos" path="wardrobe_photos/" />
+    <files-path name="outfit_exports" path="outfit_exports/" />
+    <cache-path name="shared_exports" path="exports/" />
+    <cache-path name="camera_captures" path="camera/" />
+</paths>

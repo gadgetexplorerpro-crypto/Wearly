@@ -1,0 +1,128 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Authenticated Wearly user account metadata, legal acceptance record, and wardrobe sync summary.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the account owner."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name from Google profile or Wearly profile."
+        },
+        "email": {
+          "type": "string",
+          "description": "User email address from Google Sign-In."
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "Optional profile avatar URL."
+        },
+        "acceptedPrivacyVersion": {
+          "type": "string",
+          "description": "Version of Privacy Policy accepted by the user."
+        },
+        "acceptedTermsVersion": {
+          "type": "string",
+          "description": "Version of Terms & Conditions accepted by the user."
+        },
+        "wardrobeItemCount": {
+          "type": "integer",
+          "description": "Synced count of active wardrobe clothing items."
+        },
+        "outfitCount": {
+          "type": "integer",
+          "description": "Synced count of saved outfits."
+        },
+        "githubLegalBaseUrl": {
+          "type": "string",
+          "description": "Optional custom GitHub Pages base URL configured by the publisher/user."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when account record was created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when account record was updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "acceptedPrivacyVersion",
+        "acceptedTermsVersion",
+        "wardrobeItemCount",
+        "outfitCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserDataRecord": {
+      "title": "UserDataRecord",
+      "description": "Cloud sync & legal audit record scoped to the authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "recordType": {
+          "type": "string",
+          "enum": ["WARDROBE_SUMMARY", "PREFERENCES", "LEGAL_CONSENT"],
+          "description": "Category of synced cloud record."
+        },
+        "title": {
+          "type": "string",
+          "description": "Human-readable label for the synced record."
+        },
+        "itemCount": {
+          "type": "integer",
+          "description": "Number of clothing items represented."
+        },
+        "outfitCount": {
+          "type": "integer",
+          "description": "Number of outfits represented."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "recordType",
+        "title",
+        "itemCount",
+        "outfitCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserAccount"
+      },
+      "description": "Authenticated user account root document."
+    },
+    "/users/{userId}/data_records/{recordId}": {
+      "schema": {
+        "$ref": "#/entities/UserDataRecord"
+      },
+      "description": "User-owned cloud sync metadata records that can be wiped independently on Delete Data or alongside Delete Account."
+    }
+  }
+}
