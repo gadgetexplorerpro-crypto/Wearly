@@ -42,8 +42,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,6 +56,17 @@ import androidx.compose.ui.unit.dp
 import com.example.ui.components.ConfirmDeletionDialog
 import com.example.ui.components.WearlyIcons
 import com.example.util.WearlyLegalConfig
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.launch
+
+private data class Pending404Fallback(
+    val label: String,
+    val url: String,
+    val httpStatus: Int,
+    val inAppTitle: String,
+    val onViewBuiltInPage: (() -> Unit)?
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,9 +78,38 @@ fun PrivacyPolicyScreen(
 ) {
     BackHandler(onBack = onBack)
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val privacyUrl = WearlyLegalConfig.privacyPolicyUrl(githubBaseUrl)
     val deleteDataUrl = WearlyLegalConfig.deleteDataUrl(githubBaseUrl)
     val deleteAccountUrl = WearlyLegalConfig.deleteAccountUrl(githubBaseUrl)
+
+    var checkingLabel by remember { mutableStateOf<String?>(null) }
+    var fallback404 by remember { mutableStateOf<Pending404Fallback?>(null) }
+
+    fun handleOpenGithubUrl(label: String, url: String, onBuiltIn: () -> Unit) {
+        scope.launch {
+            checkingLabel = label
+            val status = if (WearlyLegalConfig.isPlaceholderBaseUrl(context, githubBaseUrl)) {
+                404
+            } else {
+                WearlyLegalConfig.checkUrlStatus(url)
+            }
+            checkingLabel = null
+            if (WearlyLegalConfig.isSuccessStatus(status)) {
+                if (!WearlyLegalConfig.openUrlInBrowser(context, url)) {
+                    onShowMessage("No browser available to open URL.")
+                }
+            } else {
+                fallback404 = Pending404Fallback(
+                    label = label,
+                    url = url,
+                    httpStatus = status,
+                    inAppTitle = "View In-App",
+                    onViewBuiltInPage = onBuiltIn
+                )
+            }
+        }
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
@@ -163,9 +205,11 @@ fun PrivacyPolicyScreen(
                         GithubUrlRow(
                             label = "Privacy Policy URL",
                             url = privacyUrl,
+                            isChecking = checkingLabel == "Privacy Policy URL",
+                            statusBadge = if (WearlyLegalConfig.isPlaceholderBaseUrl(context, githubBaseUrl)) "Configure GitHub Pages" else null,
                             onOpen = {
-                                if (!WearlyLegalConfig.openUrlInBrowser(context, privacyUrl)) {
-                                    onShowMessage("No browser available to open URL.")
+                                handleOpenGithubUrl("Privacy Policy URL", privacyUrl) {
+                                    onShowMessage("Viewing the complete built-in Privacy Policy right here.")
                                 }
                             },
                             onCopy = {
@@ -176,10 +220,10 @@ fun PrivacyPolicyScreen(
                         GithubUrlRow(
                             label = "Delete Data URL",
                             url = deleteDataUrl,
+                            isChecking = checkingLabel == "Delete Data URL",
+                            statusBadge = if (WearlyLegalConfig.isPlaceholderBaseUrl(context, githubBaseUrl)) "Configure GitHub Pages" else null,
                             onOpen = {
-                                if (!WearlyLegalConfig.openUrlInBrowser(context, deleteDataUrl)) {
-                                    onShowMessage("No browser available to open URL.")
-                                }
+                                handleOpenGithubUrl("Delete Data URL", deleteDataUrl, onOpenDeleteAccountPage)
                             },
                             onCopy = {
                                 WearlyLegalConfig.copyUrlToClipboard(context, "Wearly Delete Data URL", deleteDataUrl)
@@ -189,10 +233,10 @@ fun PrivacyPolicyScreen(
                         GithubUrlRow(
                             label = "Delete Account URL",
                             url = deleteAccountUrl,
+                            isChecking = checkingLabel == "Delete Account URL",
+                            statusBadge = if (WearlyLegalConfig.isPlaceholderBaseUrl(context, githubBaseUrl)) "Configure GitHub Pages" else null,
                             onOpen = {
-                                if (!WearlyLegalConfig.openUrlInBrowser(context, deleteAccountUrl)) {
-                                    onShowMessage("No browser available to open URL.")
-                                }
+                                handleOpenGithubUrl("Delete Account URL", deleteAccountUrl, onOpenDeleteAccountPage)
                             },
                             onCopy = {
                                 WearlyLegalConfig.copyUrlToClipboard(context, "Wearly Delete Account URL", deleteAccountUrl)
@@ -217,6 +261,20 @@ fun PrivacyPolicyScreen(
             }
         }
     }
+
+    fallback404?.let { pending ->
+        GithubUrl404Dialog(
+            pending = pending,
+            onDismiss = { fallback404 = null },
+            onEditGithubUrl = null,
+            onOpenInBrowserAnyway = {
+                fallback404 = null
+                if (!WearlyLegalConfig.openUrlInBrowser(context, pending.url)) {
+                    onShowMessage("No browser available to open URL.")
+                }
+            }
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -228,7 +286,11 @@ fun TermsAndConditionsScreen(
 ) {
     BackHandler(onBack = onBack)
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val termsUrl = WearlyLegalConfig.termsUrl(githubBaseUrl)
+
+    var checkingTerms by remember { mutableStateOf(false) }
+    var fallback404 by remember { mutableStateOf<Pending404Fallback?>(null) }
 
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
@@ -331,9 +393,32 @@ fun TermsAndConditionsScreen(
                         GithubUrlRow(
                             label = "Terms & Conditions URL",
                             url = termsUrl,
+                            isChecking = checkingTerms,
+                            statusBadge = if (WearlyLegalConfig.isPlaceholderBaseUrl(context, githubBaseUrl)) "Configure GitHub Pages" else null,
                             onOpen = {
-                                if (!WearlyLegalConfig.openUrlInBrowser(context, termsUrl)) {
-                                    onShowMessage("No browser available to open URL.")
+                                scope.launch {
+                                    checkingTerms = true
+                                    val status = if (WearlyLegalConfig.isPlaceholderBaseUrl(context, githubBaseUrl)) {
+                                        404
+                                    } else {
+                                        WearlyLegalConfig.checkUrlStatus(termsUrl)
+                                    }
+                                    checkingTerms = false
+                                    if (WearlyLegalConfig.isSuccessStatus(status)) {
+                                        if (!WearlyLegalConfig.openUrlInBrowser(context, termsUrl)) {
+                                            onShowMessage("No browser available to open URL.")
+                                        }
+                                    } else {
+                                        fallback404 = Pending404Fallback(
+                                            label = "Terms & Conditions URL",
+                                            url = termsUrl,
+                                            httpStatus = status,
+                                            inAppTitle = "Stay on Built-In Terms",
+                                            onViewBuiltInPage = {
+                                                onShowMessage("Viewing the complete built-in Terms & Conditions.")
+                                            }
+                                        )
+                                    }
                                 }
                             },
                             onCopy = {
@@ -345,6 +430,20 @@ fun TermsAndConditionsScreen(
                 }
             }
         }
+    }
+
+    fallback404?.let { pending ->
+        GithubUrl404Dialog(
+            pending = pending,
+            onDismiss = { fallback404 = null },
+            onEditGithubUrl = null,
+            onOpenInBrowserAnyway = {
+                fallback404 = null
+                if (!WearlyLegalConfig.openUrlInBrowser(context, pending.url)) {
+                    onShowMessage("No browser available to open URL.")
+                }
+            }
+        )
     }
 }
 
@@ -362,11 +461,41 @@ fun DataAndAccountDeletionScreen(
 ) {
     BackHandler(onBack = onBack)
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val deleteAccountUrl = WearlyLegalConfig.deleteAccountUrl(githubBaseUrl)
     val deleteDataUrl = WearlyLegalConfig.deleteDataUrl(githubBaseUrl)
 
     var showConfirmDeleteData by remember { mutableStateOf(false) }
     var showConfirmDeleteAccount by remember { mutableStateOf(false) }
+    var checkingLabel by remember { mutableStateOf<String?>(null) }
+    var fallback404 by remember { mutableStateOf<Pending404Fallback?>(null) }
+
+    fun handleOpenDeletionUrl(label: String, url: String) {
+        scope.launch {
+            checkingLabel = label
+            val status = if (WearlyLegalConfig.isPlaceholderBaseUrl(context, githubBaseUrl)) {
+                404
+            } else {
+                WearlyLegalConfig.checkUrlStatus(url)
+            }
+            checkingLabel = null
+            if (WearlyLegalConfig.isSuccessStatus(status)) {
+                if (!WearlyLegalConfig.openUrlInBrowser(context, url)) {
+                    onShowMessage("No browser available to open URL.")
+                }
+            } else {
+                fallback404 = Pending404Fallback(
+                    label = label,
+                    url = url,
+                    httpStatus = status,
+                    inAppTitle = "Stay on Built-In Page",
+                    onViewBuiltInPage = {
+                        onShowMessage("Use the deletion controls above or configure your GitHub Pages URL in Profile -> Settings.")
+                    }
+                )
+            }
+        }
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
@@ -509,11 +638,9 @@ fun DataAndAccountDeletionScreen(
                         GithubUrlRow(
                             label = "Delete Account URL",
                             url = deleteAccountUrl,
-                            onOpen = {
-                                if (!WearlyLegalConfig.openUrlInBrowser(context, deleteAccountUrl)) {
-                                    onShowMessage("No browser available to open URL.")
-                                }
-                            },
+                            isChecking = checkingLabel == "Delete Account URL",
+                            statusBadge = if (WearlyLegalConfig.isPlaceholderBaseUrl(context, githubBaseUrl)) "Configure GitHub Pages" else null,
+                            onOpen = { handleOpenDeletionUrl("Delete Account URL", deleteAccountUrl) },
                             onCopy = {
                                 WearlyLegalConfig.copyUrlToClipboard(context, "Delete Account URL", deleteAccountUrl)
                                 onShowMessage("Copied Delete Account GitHub URL.")
@@ -522,11 +649,9 @@ fun DataAndAccountDeletionScreen(
                         GithubUrlRow(
                             label = "Delete Data URL",
                             url = deleteDataUrl,
-                            onOpen = {
-                                if (!WearlyLegalConfig.openUrlInBrowser(context, deleteDataUrl)) {
-                                    onShowMessage("No browser available to open URL.")
-                                }
-                            },
+                            isChecking = checkingLabel == "Delete Data URL",
+                            statusBadge = if (WearlyLegalConfig.isPlaceholderBaseUrl(context, githubBaseUrl)) "Configure GitHub Pages" else null,
+                            onOpen = { handleOpenDeletionUrl("Delete Data URL", deleteDataUrl) },
                             onCopy = {
                                 WearlyLegalConfig.copyUrlToClipboard(context, "Delete Data URL", deleteDataUrl)
                                 onShowMessage("Copied Delete Data GitHub URL.")
@@ -557,6 +682,20 @@ fun DataAndAccountDeletionScreen(
             onDismiss = { showConfirmDeleteAccount = false }
         )
     }
+
+    fallback404?.let { pending ->
+        GithubUrl404Dialog(
+            pending = pending,
+            onDismiss = { fallback404 = null },
+            onEditGithubUrl = null,
+            onOpenInBrowserAnyway = {
+                fallback404 = null
+                if (!WearlyLegalConfig.openUrlInBrowser(context, pending.url)) {
+                    onShowMessage("No browser available to open URL.")
+                }
+            }
+        )
+    }
 }
 
 @Composable
@@ -569,12 +708,52 @@ fun GithubLegalUrlsSectionCard(
     onShowMessage: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var showEditGithubDialog by remember { mutableStateOf(false) }
+    var isTestingAll by remember { mutableStateOf(false) }
+    var checkingLabel by remember { mutableStateOf<String?>(null) }
+    var fallback404 by remember { mutableStateOf<Pending404Fallback?>(null) }
+    val statusByLabel = remember { mutableStateMapOf<String, Int>() }
 
     val privacyUrl = WearlyLegalConfig.privacyPolicyUrl(githubBaseUrl)
     val termsUrl = WearlyLegalConfig.termsUrl(githubBaseUrl)
     val deleteAccountUrl = WearlyLegalConfig.deleteAccountUrl(githubBaseUrl)
     val deleteDataUrl = WearlyLegalConfig.deleteDataUrl(githubBaseUrl)
+    val isPlaceholder = WearlyLegalConfig.isPlaceholderBaseUrl(context, githubBaseUrl)
+
+    fun badgeFor(label: String): String? {
+        val code = statusByLabel[label]
+        return when {
+            code != null && WearlyLegalConfig.isSuccessStatus(code) -> "Live (HTTP $code)"
+            code == 404 -> "404 — Not published on GitHub Pages"
+            code != null && code < 0 -> "Unreachable"
+            code != null -> "HTTP $code"
+            isPlaceholder -> "Example URL — tap Edit GitHub URL"
+            else -> null
+        }
+    }
+
+    fun openWith404Guard(label: String, url: String, inAppTitle: String, onViewInApp: () -> Unit) {
+        scope.launch {
+            checkingLabel = label
+            val code = if (isPlaceholder) 404 else WearlyLegalConfig.checkUrlStatus(url)
+            statusByLabel[label] = code
+            checkingLabel = null
+            if (WearlyLegalConfig.isSuccessStatus(code)) {
+                if (!WearlyLegalConfig.openUrlInBrowser(context, url)) {
+                    onShowMessage("No browser available to open URL.")
+                }
+            } else {
+                fallback404 = Pending404Fallback(
+                    label = label,
+                    url = url,
+                    httpStatus = code,
+                    inAppTitle = inAppTitle,
+                    onViewBuiltInPage = onViewInApp
+                )
+            }
+        }
+    }
 
     OutlinedCard(
         shape = MaterialTheme.shapes.large,
@@ -606,6 +785,21 @@ fun GithubLegalUrlsSectionCard(
                 }
             }
 
+            if (isPlaceholder) {
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "To publish live URLs (and avoid GitHub 404 errors), push /docs to your GitHub repo, enable GitHub Pages (Source: /docs), and tap Edit GitHub URL above.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.padding(12.dp)
+                    )
+                }
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -624,13 +818,52 @@ fun GithubLegalUrlsSectionCard(
                 }
             }
 
-            OutlinedButton(
-                onClick = onOpenDeletionScreen,
-                modifier = Modifier.fillMaxWidth().testTag("settings_open_deletion_btn")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(Icons.Outlined.Info, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("Open Account & Data Deletion Center")
+                OutlinedButton(
+                    onClick = onOpenDeletionScreen,
+                    modifier = Modifier.weight(1f).testTag("settings_open_deletion_btn")
+                ) {
+                    Icon(Icons.Outlined.Info, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Deletion Center")
+                }
+                OutlinedButton(
+                    enabled = !isTestingAll,
+                    onClick = {
+                        scope.launch {
+                            isTestingAll = true
+                            val entries = listOf(
+                                "Privacy Policy URL" to privacyUrl,
+                                "Terms & Conditions URL" to termsUrl,
+                                "Delete Account URL" to deleteAccountUrl,
+                                "Delete Data URL" to deleteDataUrl
+                            )
+                            val results = entries.map { (k, u) ->
+                                async { k to WearlyLegalConfig.checkUrlStatus(u) }
+                            }.awaitAll()
+                            results.forEach { (k, code) -> statusByLabel[k] = code }
+                            isTestingAll = false
+                            val okCount = results.count { WearlyLegalConfig.isSuccessStatus(it.second) }
+                            if (okCount == entries.size) {
+                                onShowMessage("All 4 GitHub Pages URLs are live (200 OK).")
+                            } else {
+                                onShowMessage("$okCount/4 URLs live. Enable GitHub Pages from /docs for your repo.")
+                            }
+                        }
+                    },
+                    modifier = Modifier.weight(1f).testTag("test_github_urls_btn")
+                ) {
+                    if (isTestingAll) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Testing...")
+                    } else {
+                        Text("Test Live URLs")
+                    }
+                }
             }
 
             HorizontalDivider()
@@ -638,10 +871,15 @@ fun GithubLegalUrlsSectionCard(
             GithubUrlRow(
                 label = "Privacy Policy URL",
                 url = privacyUrl,
+                isChecking = checkingLabel == "Privacy Policy URL",
+                statusBadge = badgeFor("Privacy Policy URL"),
                 onOpen = {
-                    if (!WearlyLegalConfig.openUrlInBrowser(context, privacyUrl)) {
-                        onShowMessage("No browser available to open URL.")
-                    }
+                    openWith404Guard(
+                        label = "Privacy Policy URL",
+                        url = privacyUrl,
+                        inAppTitle = "Open Privacy Page",
+                        onViewInApp = onOpenPrivacyScreen
+                    )
                 },
                 onCopy = {
                     WearlyLegalConfig.copyUrlToClipboard(context, "Privacy Policy URL", privacyUrl)
@@ -651,10 +889,15 @@ fun GithubLegalUrlsSectionCard(
             GithubUrlRow(
                 label = "Terms & Conditions URL",
                 url = termsUrl,
+                isChecking = checkingLabel == "Terms & Conditions URL",
+                statusBadge = badgeFor("Terms & Conditions URL"),
                 onOpen = {
-                    if (!WearlyLegalConfig.openUrlInBrowser(context, termsUrl)) {
-                        onShowMessage("No browser available to open URL.")
-                    }
+                    openWith404Guard(
+                        label = "Terms & Conditions URL",
+                        url = termsUrl,
+                        inAppTitle = "Open Terms Page",
+                        onViewInApp = onOpenTermsScreen
+                    )
                 },
                 onCopy = {
                     WearlyLegalConfig.copyUrlToClipboard(context, "Terms URL", termsUrl)
@@ -664,10 +907,15 @@ fun GithubLegalUrlsSectionCard(
             GithubUrlRow(
                 label = "Delete Account URL",
                 url = deleteAccountUrl,
+                isChecking = checkingLabel == "Delete Account URL",
+                statusBadge = badgeFor("Delete Account URL"),
                 onOpen = {
-                    if (!WearlyLegalConfig.openUrlInBrowser(context, deleteAccountUrl)) {
-                        onShowMessage("No browser available to open URL.")
-                    }
+                    openWith404Guard(
+                        label = "Delete Account URL",
+                        url = deleteAccountUrl,
+                        inAppTitle = "Open Deletion Page",
+                        onViewInApp = onOpenDeletionScreen
+                    )
                 },
                 onCopy = {
                     WearlyLegalConfig.copyUrlToClipboard(context, "Delete Account URL", deleteAccountUrl)
@@ -677,10 +925,15 @@ fun GithubLegalUrlsSectionCard(
             GithubUrlRow(
                 label = "Delete Data URL",
                 url = deleteDataUrl,
+                isChecking = checkingLabel == "Delete Data URL",
+                statusBadge = badgeFor("Delete Data URL"),
                 onOpen = {
-                    if (!WearlyLegalConfig.openUrlInBrowser(context, deleteDataUrl)) {
-                        onShowMessage("No browser available to open URL.")
-                    }
+                    openWith404Guard(
+                        label = "Delete Data URL",
+                        url = deleteDataUrl,
+                        inAppTitle = "Open Deletion Page",
+                        onViewInApp = onOpenDeletionScreen
+                    )
                 },
                 onCopy = {
                     WearlyLegalConfig.copyUrlToClipboard(context, "Delete Data URL", deleteDataUrl)
@@ -688,6 +941,23 @@ fun GithubLegalUrlsSectionCard(
                 }
             )
         }
+    }
+
+    fallback404?.let { pending ->
+        GithubUrl404Dialog(
+            pending = pending,
+            onDismiss = { fallback404 = null },
+            onEditGithubUrl = {
+                fallback404 = null
+                showEditGithubDialog = true
+            },
+            onOpenInBrowserAnyway = {
+                fallback404 = null
+                if (!WearlyLegalConfig.openUrlInBrowser(context, pending.url)) {
+                    onShowMessage("No browser available to open URL.")
+                }
+            }
+        )
     }
 
     if (showEditGithubDialog) {
@@ -701,7 +971,7 @@ fun GithubLegalUrlsSectionCard(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Enter your GitHub username & repository name (with GitHub Pages enabled from /docs) or paste your full base URL:",
+                        text = "Enter your GitHub username & repository name (with Settings -> Pages set to /docs), or paste your repo/Pages URL:",
                         style = MaterialTheme.typography.bodySmall
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -735,11 +1005,17 @@ fun GithubLegalUrlsSectionCard(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    Text(
+                        text = "Note: https://github.com/user/repo links automatically convert to https://user.github.io/repo to prevent 404 errors.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
+                        statusByLabel.clear()
                         onUpdateGithubBaseUrl(directUrl)
                         showEditGithubDialog = false
                         onShowMessage("Updated GitHub legal & deletion URLs.")
@@ -755,6 +1031,66 @@ fun GithubLegalUrlsSectionCard(
             }
         )
     }
+}
+
+@Composable
+private fun GithubUrl404Dialog(
+    pending: Pending404Fallback,
+    onDismiss: () -> Unit,
+    onEditGithubUrl: (() -> Unit)?,
+    onOpenInBrowserAnyway: () -> Unit
+) {
+    val statusText = when {
+        pending.httpStatus == 404 -> "returned 404 Not Found"
+        pending.httpStatus < 0 -> "could not be reached"
+        else -> "returned HTTP ${pending.httpStatus}"
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("GitHub URL Not Live Yet") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "${pending.label} $statusText:\n${pending.url}",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Text(
+                    text = "To make this link live on GitHub, push the /docs folder to your repository, open Settings -> Pages -> Deploy from branch (/docs), and set your username.github.io/repo URL in Profile & Settings.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = {
+            if (pending.onViewBuiltInPage != null) {
+                Button(
+                    onClick = {
+                        onDismiss()
+                        pending.onViewBuiltInPage.invoke()
+                    }
+                ) {
+                    Text(pending.inAppTitle)
+                }
+            } else {
+                Button(onClick = onDismiss) {
+                    Text("OK")
+                }
+            }
+        },
+        dismissButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (onEditGithubUrl != null) {
+                    OutlinedButton(onClick = onEditGithubUrl) {
+                        Text("Edit GitHub URL")
+                    }
+                } else {
+                    TextButton(onClick = onOpenInBrowserAnyway) {
+                        Text("Open Anyway")
+                    }
+                }
+            }
+        }
+    )
 }
 
 @Composable
@@ -789,6 +1125,8 @@ private fun LegalSectionCard(
 private fun GithubUrlRow(
     label: String,
     url: String,
+    isChecking: Boolean = false,
+    statusBadge: String? = null,
     onOpen: () -> Unit,
     onCopy: () -> Unit
 ) {
@@ -802,7 +1140,10 @@ private fun GithubUrlRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelMedium,
@@ -813,8 +1154,19 @@ private fun GithubUrlRow(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary
                 )
+                if (!statusBadge.isNullOrBlank()) {
+                    Text(
+                        text = statusBadge,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (statusBadge.startsWith("Live")) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.error
+                        }
+                    )
+                }
             }
-            Row {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onCopy) {
                     Icon(
                         imageVector = WearlyIcons.ContentCopy,
@@ -822,8 +1174,15 @@ private fun GithubUrlRow(
                         modifier = Modifier.size(18.dp)
                     )
                 }
-                TextButton(onClick = onOpen) {
-                    Text("Open")
+                TextButton(
+                    onClick = onOpen,
+                    enabled = !isChecking
+                ) {
+                    if (isChecking) {
+                        CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                    } else {
+                        Text("Open")
+                    }
                 }
             }
         }

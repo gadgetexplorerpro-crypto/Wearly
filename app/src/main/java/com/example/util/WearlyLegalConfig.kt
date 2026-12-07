@@ -6,6 +6,10 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import com.example.R
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URL
 
 /**
  * Manages Wearly's GitHub-hosted legal & Google Play Data Safety URLs:
@@ -40,14 +44,50 @@ object WearlyLegalConfig {
         return normalized
     }
 
+    fun isPlaceholderBaseUrl(context: Context, baseUrl: String): Boolean {
+        val normalized = baseUrl.trim().trimEnd('/')
+        return normalized.isBlank() ||
+            normalized.equals(getDefaultBaseUrl(context), ignoreCase = true)
+    }
+
+    /**
+     * Normalizes user-entered URLs so GitHub repo URLs (https://github.com/user/repo)
+     * or page URLs (.../privacy-policy.html) convert cleanly into the GitHub Pages base URL.
+     */
     fun normalizeBaseUrl(rawInput: String, fallback: String): String {
-        val trimmed = rawInput.trim().trimEnd('/')
+        var trimmed = rawInput.trim().trimEnd('/')
         if (trimmed.isBlank()) return fallback
-        return if (trimmed.startsWith("https://") || trimmed.startsWith("http://")) {
-            trimmed
-        } else {
-            "https://$trimmed"
+
+        if (!trimmed.startsWith("https://") && !trimmed.startsWith("http://")) {
+            trimmed = "https://$trimmed"
         }
+
+        // Convert standard https://github.com/<owner>/<repo>(/tree/main/docs)? URLs
+        // to the corresponding GitHub Pages base URL https://<owner>.github.io/<repo>.
+        val parsed = runCatching { Uri.parse(trimmed) }.getOrNull()
+        if (parsed?.host.equals("github.com", ignoreCase = true)) {
+            val segments = parsed?.pathSegments.orEmpty()
+            if (segments.size >= 2) {
+                val owner = segments[0].lowercase()
+                val repo = segments[1]
+                return buildGithubPagesBaseUrl(owner, repo)
+            }
+        }
+
+        val knownPages = listOf(
+            "/privacy-policy.html",
+            "/terms.html",
+            "/delete-account.html",
+            "/delete-data.html",
+            "/index.html"
+        )
+        knownPages.forEach { suffix ->
+            if (trimmed.endsWith(suffix, ignoreCase = true)) {
+                trimmed = trimmed.dropLast(suffix.length)
+            }
+        }
+
+        return trimmed.trimEnd('/')
     }
 
     fun buildGithubPagesBaseUrl(username: String, repository: String): String {
@@ -66,6 +106,37 @@ object WearlyLegalConfig {
     fun termsUrl(baseUrl: String): String = "${baseUrl.trimEnd('/')}/terms.html"
     fun deleteAccountUrl(baseUrl: String): String = "${baseUrl.trimEnd('/')}/delete-account.html"
     fun deleteDataUrl(baseUrl: String): String = "${baseUrl.trimEnd('/')}/delete-data.html"
+
+    /**
+     * Checks whether a URL responds with HTTP 2xx/3xx instead of 404 or connection failure.
+     */
+    suspend fun checkUrlStatus(url: String): Int = withContext(Dispatchers.IO) {
+        runCatching {
+            val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                requestMethod = "HEAD"
+                connectTimeout = 2500
+                readTimeout = 2500
+                instanceFollowRedirects = true
+            }
+            val code = connection.responseCode
+            connection.disconnect()
+            if (code == HttpURLConnection.HTTP_BAD_METHOD) {
+                val getConn = (URL(url).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 2500
+                    readTimeout = 2500
+                    instanceFollowRedirects = true
+                }
+                val getCode = getConn.responseCode
+                getConn.disconnect()
+                getCode
+            } else {
+                code
+            }
+        }.getOrDefault(-1)
+    }
+
+    fun isSuccessStatus(httpCode: Int): Boolean = httpCode in 200..399
 
     fun openUrlInBrowser(context: Context, url: String): Boolean {
         return runCatching {
