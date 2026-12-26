@@ -3,16 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Wearly — Legal &amp; Data Governance</title>
+  <title>Wearly — Legal &amp; Data Deletion Center</title>
   <style>
     :root {
-      --bg: #faf7f2;
-      --surface: #ffffff;
-      --text: #1c1917;
-      --muted: #57534e;
-      --accent: #7c4a32;
-      --accent-soft: #f5ebe4;
-      --border: #e7e0d8;
+      --bg: #FAF8F5;
+      --surface: #FFFFFF;
+      --soft: #F3EDE4;
+      --text: #1A1A1A;
+      --muted: #6B6258;
+      --accent: #8C6D3B;
+      --gold: #C9A66B;
+      --border: #ECE6DC;
     }
     * { box-sizing: border-box; }
     body {
@@ -23,19 +24,19 @@
       line-height: 1.6;
     }
     main {
-      max-width: 760px;
+      max-width: 780px;
       margin: 0 auto;
       padding: 40px 20px 64px;
     }
     .badge {
       display: inline-block;
-      background: var(--accent-soft);
+      background: var(--soft);
       color: var(--accent);
       font-weight: 600;
       font-size: 0.82rem;
-      padding: 4px 12px;
+      padding: 5px 14px;
       border-radius: 999px;
-      letter-spacing: 0.02em;
+      letter-spacing: 0.03em;
     }
     h1 {
       font-size: 2rem;
@@ -55,14 +56,15 @@
       display: block;
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 20px;
+      border-radius: 20px;
+      padding: 22px;
       text-decoration: none;
       color: inherit;
+      box-shadow: 0 2px 10px rgba(26, 26, 26, 0.04);
       transition: border-color 0.15s ease, transform 0.15s ease;
     }
     a.card:hover {
-      border-color: var(--accent);
+      border-color: var(--gold);
       transform: translateY(-2px);
     }
     a.card h2 {
@@ -82,8 +84,13 @@
       color: var(--muted);
       font-size: 0.9rem;
     }
+    footer a {
+      color: var(--accent);
+      font-weight: 600;
+      text-decoration: none;
+    }
     code {
-      background: var(--accent-soft);
+      background: var(--soft);
       padding: 2px 6px;
       border-radius: 6px;
       font-size: 0.88em;
@@ -92,36 +99,36 @@
 </head>
 <body>
   <main>
-    <span class="badge">Wearly — Digital Wardrobe &amp; Outfit Planner</span>
+    <span class="badge">WEARLY &middot; PRIVATE DIGITAL WARDROBE</span>
     <h1>Legal &amp; Data Deletion Center</h1>
     <p class="subtitle">
-      Official Privacy Policy, Terms &amp; Conditions, and Google Play Data Safety deletion pages for
+      Official Privacy Policy, Terms &amp; Conditions, Account Deletion, and Data Deletion pages for
       <strong>Wearly</strong> (Android package <code>com.wearly.vxrplm</code>).
     </p>
 
     <div class="grid">
       <a class="card" href="./privacy-policy.html">
         <h2>Privacy Policy</h2>
-        <p>Learn how Wearly handles your Google Sign-In profile, cloud sync metadata, and local wardrobe photos.</p>
-      </a>
-      <a class="card" href="./terms.html">
-        <h2>Terms &amp; Conditions</h2>
-        <p>Review acceptable use, content ownership, account responsibilities, and service disclaimers.</p>
+        <p>How Wearly handles Google Sign-In, Cloud Firestore sync, local wardrobe photos, AI Stylist prompts, and permissions.</p>
       </a>
       <a class="card" href="./delete-account.html">
         <h2>Delete Account</h2>
-        <p>Instructions and immediate steps to permanently delete your Wearly account and all associated data.</p>
+        <p>Step-by-step instructions to permanently delete your Wearly account and all associated cloud and device data.</p>
       </a>
       <a class="card" href="./delete-data.html">
         <h2>Delete Data</h2>
-        <p>Instructions to wipe your wardrobe items, outfits, and cloud data while keeping your Wearly account.</p>
+        <p>How to erase your wardrobe items, photos, outfits, and cloud sync records while keeping your Wearly account active.</p>
+      </a>
+      <a class="card" href="./terms.html">
+        <h2>Terms &amp; Conditions</h2>
+        <p>Acceptable use, user content ownership, Wearly Pro subscriptions, and service terms.</p>
       </a>
     </div>
 
     <footer>
       <p>
         Developer Contact: <a href="mailto:gadgetexplorerpro@gmail.com">gadgetexplorerpro@gmail.com</a><br />
-        Effective Date: December 2026 &middot; Package ID: <code>com.wearly.vxrplm</code>
+        App: Wearly (Version 4.0) &middot; Package ID: <code>com.wearly.vxrplm</code> &middot; Effective Date: December 2026
       </p>
     </footer>
   </main>

@@ -68,8 +68,7 @@ class WearlyAccountViewModel(
         email: String?,
         photoUrl: String?,
         wardrobeCount: Int,
-        outfitCount: Int,
-        githubBaseUrl: String
+        outfitCount: Int
     ) {
         viewModelScope.launch {
             accountRepository.ensureUserAccountInitialized(
@@ -77,8 +76,7 @@ class WearlyAccountViewModel(
                 email = email,
                 photoUrl = photoUrl,
                 wardrobeCount = wardrobeCount,
-                outfitCount = outfitCount,
-                githubBaseUrl = githubBaseUrl
+                outfitCount = outfitCount
             )
         }
     }
@@ -86,12 +84,11 @@ class WearlyAccountViewModel(
     fun syncSummary(
         itemCount: Int,
         outfitCount: Int,
-        githubBaseUrl: String,
         onComplete: (Result<Unit>) -> Unit
     ) {
         viewModelScope.launch {
             _isBusy.value = true
-            val result = accountRepository.syncWardrobeSummary(itemCount, outfitCount, githubBaseUrl)
+            val result = accountRepository.syncWardrobeSummary(itemCount, outfitCount)
             _isBusy.value = false
             onComplete(result)
         }

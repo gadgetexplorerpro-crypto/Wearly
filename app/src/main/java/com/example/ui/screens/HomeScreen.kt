@@ -1,5 +1,10 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -14,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,16 +27,22 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.*
 import com.example.ui.components.*
 import com.example.viewmodel.WardrobeStatistics
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.util.Calendar
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -52,7 +64,8 @@ fun HomeScreen(
     onNavigateToSubScreen: (String) -> Unit,
     onOpenGlobalSearch: () -> Unit,
     onMarkOutfitWornToday: (Outfit) -> Unit,
-    onClothingItemClick: (ClothingItem) -> Unit
+    onClothingItemClick: (ClothingItem) -> Unit,
+    onOpenNotifications: () -> Unit = {}
 ) {
     val greeting = remember {
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
@@ -61,6 +74,27 @@ fun HomeScreen(
             in 12..16 -> "Good Afternoon"
             else -> "Good Evening"
         }
+    }
+
+    val weatherReport = remember {
+        val month = Calendar.getInstance().get(Calendar.MONTH)
+        when (month) {
+            in 2..4 -> "19°C • Crisp Spring Breeze" to "Ideal for a structured trench or lightweight cashmere knit."
+            in 5..7 -> "25°C • Golden Sunlit Warmth" to "Opt for breathable unbleached linen and tailored silk layers."
+            in 8..10 -> "16°C • Autumn Atelier Air" to "Layer double-faced camel wool over fine merino and trousers."
+            else -> "11°C • Cool Winter Elegance" to "Reach for structured wool outerwear, cashmere, and leather boots."
+        }
+    }
+
+    var activeTipIndex by remember { mutableIntStateOf(0) }
+    val editorialTips = remember {
+        listOf(
+            "Quiet Luxury: Pair three textures in one tonal family—cashmere, crisp poplin, and smooth calfskin—for effortless depth.",
+            "Cost-Per-Wear: Rotating your least-worn outerwear twice this week lowers portfolio cost-per-wear while refreshing your silhouette.",
+            "Proportion Balance: Anchor relaxed wide-leg trousers with a structured belt or fitted knit for an elongated editorial line.",
+            "Monochrome Mastery: Combine warm ivory, oat, and camel shades with brushed gold hardware for an elevated daytime uniform.",
+            "Capsule Efficiency: Curate five core tops and three tailored bottoms that interchange seamlessly across work and evening."
+        )
     }
 
     val activeItems = remember(clothingItems) { clothingItems.filter { !it.isArchived } }
@@ -95,70 +129,165 @@ fun HomeScreen(
     val favoriteClothing = remember(activeItems) { activeItems.filter { it.isFavorite }.take(8) }
     val favoriteOutfits = remember(outfitsDetailed) { outfitsDetailed.filter { it.outfit.isFavorite }.take(6) }
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .testTag("home_dashboard_list"),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    var isRefreshing by remember { mutableStateOf(false) }
+    var showFeedbackBanner by remember(statistics.totalClothingItems, statistics.totalOutfits, wearHistory.size) {
+        mutableStateOf(
+            WearlyFeedbackManager.shouldShowHomePrompt(
+                context = context,
+                totalItems = statistics.totalClothingItems,
+                totalOutfits = statistics.totalOutfits,
+                wearLogs = wearHistory.size
+            )
+        )
+    }
+    var showFeedbackDialog by remember { mutableStateOf(false) }
+    var justMarkedWornToday by remember(wearHistory, todayIso) {
+        mutableStateOf(wearHistory.any { it.dateIso == todayIso })
+    }
+
+    val uniqueDaysStyled = remember(wearHistory) {
+        wearHistory.map { it.dateIso }.distinct().size
+    }
+
+    var showCategoryBreakdown by remember { mutableStateOf(false) }
+    var showUpcomingAndHistory by remember { mutableStateOf(false) }
+
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            isRefreshing = true
+            scope.launch {
+                delay(450)
+                activeTipIndex = (activeTipIndex + 1) % editorialTips.size
+                isRefreshing = false
+            }
+        },
+        modifier = Modifier.fillMaxSize()
     ) {
-        // 1. Editorial Masthead & Greeting
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .testTag("home_dashboard_list"),
+            contentPadding = PaddingValues(start = WearlySpacing.screenMargin, end = WearlySpacing.screenMargin, top = WearlySpacing.lg, bottom = WearlySpacing.navBottomPadding),
+            verticalArrangement = Arrangement.spacedBy(28.dp)
+        ) {
+        // 1. Header: small "WEARLY" label, greeting, weather line. Bell and search as 44dp round buttons.
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
                     Text(
-                        text = "WEARLY • DIGITAL ATELIER",
+                        text = "WEARLY",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
                     )
                     val nameSuffix = if (userProfile.displayName.isNotBlank()) ", ${userProfile.displayName}" else ""
                     Text(
                         text = "$greeting$nameSuffix",
-                        style = MaterialTheme.typography.displaySmall,
-                        color = MaterialTheme.colorScheme.onBackground
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "Your Wardrobe. Your Style. Your Everyday.",
+                        text = weatherReport.first,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
-                IconButton(
-                    onClick = onOpenGlobalSearch,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .testTag("global_search_button")
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Search,
-                        contentDescription = "Search Wardrobe, Outfits, Brands & Plans",
-                        tint = MaterialTheme.colorScheme.onSurface
-                    )
+                    Box(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .clickable {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onOpenNotifications()
+                            }
+                            .testTag("notifications_center_button"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Notifications,
+                            contentDescription = "Notifications Center",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        if (statistics.neverWornItems.isNotEmpty() || schedules.isNotEmpty()) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(top = 10.dp, end = 10.dp)
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary)
+                            )
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .clickable {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onOpenGlobalSearch()
+                            }
+                            .testTag("global_search_button"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Search,
+                            contentDescription = "Search Wardrobe, Outfits, Brands & Plans",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
         }
 
-        // 2. Hero Editorial Banner with Quick Actions
+        // 2. Atelier Brief hero card: ONE clear primary CTA ("Create Outfit") + secondary links
         item {
             Card(
-                shape = MaterialTheme.shapes.extraLarge,
-                modifier = Modifier.fillMaxWidth(),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 260.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(195.dp)
+                        .height(232.dp)
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.img_editorial_wardrobe_hero_1796455281219),
-                        contentDescription = "Wearly Fashion Editorial Wardrobe Banner",
+                        contentDescription = "Wearly Atelier Brief Editorial Banner",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
                     )
@@ -168,8 +297,8 @@ fun HomeScreen(
                             .background(
                                 Brush.verticalGradient(
                                     colors = listOf(
-                                        Color(0x331C1917),
-                                        Color(0xCC1C1917)
+                                        Color(0x551A1A1A),
+                                        Color(0xE8141414)
                                     )
                                 )
                             )
@@ -180,67 +309,97 @@ fun HomeScreen(
                             .padding(20.dp),
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = Color(0xCC1C1917),
-                            border = BorderStroke(1.dp, Color(0x55FFFFFF))
-                        ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = if (appPreferences.isWearlyProSubscribed) "WEARLY PRO ATELIER" else "ATELIER BRIEF",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color(0xFFC9A66B),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = Color.White.copy(alpha = 0.16f),
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clip(RoundedCornerShape(50))
+                                        .clickable(onClick = onQuickAddClothing)
+                                        .testTag("home_quick_add_clothing_button")
+                                ) {
+                                    Text(
+                                        text = "+ Add Item",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = Color.White,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
                             Text(
-                                text = if (appPreferences.isWearlyProSubscribed) "WEARLY PRO ATELIER" else "OFFLINE DIGITAL CLOSET",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color(0xFFF4F0EA),
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                text = todayOutfit?.outfit?.title ?: "Curate Your Look Today",
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = Color.White,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = weatherReport.second,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Color(0xFFE6DFD5),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
 
-                        Column {
-                            Text(
-                                text = "Curate & Plan effortlessly",
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = Color.White
-                            )
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Button(
+                                onClick = onQuickCreateOutfit,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFFC9A66B),
+                                    contentColor = Color(0xFF1A1A1A)
+                                ),
+                                shape = RoundedCornerShape(16.dp),
+                                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 0.dp),
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .testTag("home_create_outfit_shortcut")
                             ) {
-                                Button(
-                                    onClick = onQuickAddClothing,
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = Color(0xFFFAF8F5),
-                                        contentColor = Color(0xFF1C1917)
-                                    ),
-                                    shape = MaterialTheme.shapes.medium,
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .testTag("home_quick_add_clothing_button")
-                                ) {
-                                    Icon(
-                                        imageVector = WearlyIcons.AddAPhoto,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Add Clothing")
-                                }
-                                OutlinedButton(
-                                    onClick = onQuickCreateOutfit,
-                                    colors = ButtonDefaults.outlinedButtonColors(
-                                        contentColor = Color.White
-                                    ),
-                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.8f)),
-                                    shape = MaterialTheme.shapes.medium,
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .testTag("home_create_outfit_shortcut")
-                                ) {
-                                    Icon(
-                                        imageVector = WearlyIcons.AutoAwesome,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Create Outfit")
-                                }
+                                Text(
+                                    text = "Create Outfit",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            TextButton(
+                                onClick = onNavigateToCalendar,
+                                colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .testTag("home_plan_week_shortcut")
+                            ) {
+                                Text(
+                                    text = "Plan Week",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
                     }
@@ -248,94 +407,309 @@ fun HomeScreen(
             }
         }
 
-        // 3. Studio Quick Feature Navigation Strip (Analytics, Wishlist, Travel Packing, Collections)
+        // 3. Quick access: 2-column grid with generous 12dp breathing room
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                FeatureQuickPill(
-                    icon = WearlyIcons.Insights,
-                    label = "Statistics",
-                    onClick = { onNavigateToSubScreen("STATISTICS") },
-                    testTag = "quick_nav_statistics",
-                    modifier = Modifier.weight(1f)
-                )
-                FeatureQuickPill(
-                    icon = WearlyIcons.ShoppingBag,
-                    label = "Wishlist",
-                    onClick = { onNavigateToSubScreen("WISHLIST") },
-                    testTag = "quick_nav_wishlist",
-                    modifier = Modifier.weight(1f)
-                )
-                FeatureQuickPill(
-                    icon = WearlyIcons.Luggage,
-                    label = "Packing",
-                    onClick = { onNavigateToSubScreen("PACKING") },
-                    testTag = "quick_nav_packing",
-                    modifier = Modifier.weight(1f)
-                )
-                FeatureQuickPill(
-                    icon = WearlyIcons.CollectionsBookmark,
-                    label = "Collections",
-                    onClick = { onNavigateToSubScreen("COLLECTIONS") },
-                    testTag = "quick_nav_collections",
-                    modifier = Modifier.weight(1f)
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    FeatureQuickCard(
+                        icon = WearlyIcons.AutoAwesome,
+                        label = "AI Stylist",
+                        onClick = { onNavigateToSubScreen("AI_STYLIST") },
+                        testTag = "quick_nav_ai_stylist",
+                        highlighted = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    FeatureQuickCard(
+                        icon = WearlyIcons.CollectionsBookmark,
+                        label = "Discover",
+                        onClick = { onNavigateToSubScreen("DISCOVER") },
+                        testTag = "quick_nav_discover",
+                        highlighted = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    FeatureQuickCard(
+                        icon = WearlyIcons.ShoppingBag,
+                        label = "Wishlist",
+                        onClick = { onNavigateToSubScreen("WISHLIST") },
+                        testTag = "quick_nav_wishlist",
+                        modifier = Modifier.weight(1f)
+                    )
+                    FeatureQuickCard(
+                        icon = WearlyIcons.Luggage,
+                        label = "Travel Packing",
+                        onClick = { onNavigateToSubScreen("PACKING") },
+                        testTag = "quick_nav_packing",
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
 
-        // 4. My Wardrobe Summary & Usage Statistics (Real Database Metrics Only)
+        // 3b. Daily Styling Habit & Wardrobe Rotation Progress
+        item {
+            WearlyElevatedCard(
+                onClick = { onNavigateToSubScreen("STATISTICS") },
+                shape = RoundedCornerShape(20.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(WearlySpacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(WearlySpacing.sm)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(WearlySpacing.sm),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = WearlyIcons.StreakFlame,
+                                        contentDescription = "Styling activity streak",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                            Column {
+                                Text(
+                                    text = if (uniqueDaysStyled == 0) {
+                                        "Start Your Styling Streak"
+                                    } else {
+                                        "$uniqueDaysStyled ${if (uniqueDaysStyled == 1) "Day" else "Days"} Styled"
+                                    },
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${statistics.wardrobeUsagePercentage}% of your closet rotated",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        Text(
+                            text = if (justMarkedWornToday) "Logged Today" else "View Insights →",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                    LinearProgressIndicator(
+                        progress = { (statistics.wardrobeUsagePercentage / 100f).coerceIn(0.05f, 1f) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(50)),
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                }
+            }
+        }
+
+        // 4. Style Note card: relaxed editorial note card without cramped fixed height
+        item {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                shadowElevation = 1.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalAlignment = Alignment.Start
+                ) {
+                    AnimatedContent(
+                        targetState = activeTipIndex,
+                        transitionSpec = {
+                            fadeIn(animationSpec = tween(220)) togetherWith fadeOut(animationSpec = tween(150))
+                        },
+                        label = "EditorialTipTransition"
+                    ) { tipIdx ->
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = "STYLE NOTE • 0${tipIdx + 1}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = editorialTips[tipIdx],
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                textAlign = TextAlign.Start,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Ask AI Stylist",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { onNavigateToSubScreen("AI_STYLIST") }
+                                .padding(vertical = 6.dp, horizontal = 6.dp)
+                        )
+                        Text(
+                            text = "Next Tip →",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { activeTipIndex = (activeTipIndex + 1) % editorialTips.size }
+                                .padding(vertical = 6.dp, horizontal = 6.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // 5. My Wardrobe Summary & Usage Statistics
         item {
             EditorialSectionHeader(
-                overline = "PORTFOLIO OVERVIEW",
-                title = "My Wardrobe Summary",
-                actionLabel = "Full Analytics",
+                title = "Wardrobe Summary",
+                actionLabel = "Statistics",
                 onActionClick = { onNavigateToSubScreen("STATISTICS") }
             )
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(14.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 SummaryMetricCard(
-                    label = "Clothing Items",
+                    label = "Pieces",
                     value = statistics.totalClothingItems.toString(),
-                    sublabel = "${favoriteClothing.size} favorites",
+                    sublabel = "${favoriteClothing.size} favs",
                     onClick = onNavigateToWardrobe,
                     modifier = Modifier.weight(1f)
                 )
                 SummaryMetricCard(
-                    label = "Saved Outfits",
+                    label = "Outfits",
                     value = statistics.totalOutfits.toString(),
-                    sublabel = "${wearHistory.size} wear logs",
+                    sublabel = "${wearHistory.size} worn",
                     onClick = onNavigateToOutfits,
                     modifier = Modifier.weight(1f)
                 )
                 SummaryMetricCard(
-                    label = "Closet Usage",
+                    label = "Usage",
                     value = "${statistics.wardrobeUsagePercentage}%",
-                    sublabel = "${appPreferences.currencySymbol}${String.format("%.0f", statistics.totalPurchaseValue)} value",
+                    sublabel = "${appPreferences.currencySymbol}${String.format("%.0f", statistics.totalPurchaseValue)}",
                     onClick = { onNavigateToSubScreen("STATISTICS") },
                     modifier = Modifier.weight(1f)
                 )
             }
         }
 
-        // 5. Today's Selected Outfit
+        // 6. Trending Editorial Looks Carousel (Links to Discover & Outfit Studio)
         item {
             EditorialSectionHeader(
-                overline = "TODAY • $todayIso",
-                title = "Today's Selected Outfit",
+                title = "Trending Looks",
+                actionLabel = "Explore",
+                onActionClick = { onNavigateToSubScreen("DISCOVER") }
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            val trendingCards = remember {
+                listOf(
+                    Triple("Champagne Cashmere & Wool", "Quiet Luxury • Autumn", "Double-faced camel coat, silk camisole, charcoal trousers"),
+                    Triple("Architectural Evening Noir", "Soirée • Winter", "Structured noir blazer, merino turtleneck, brushed gold cuff"),
+                    Triple("Riviera Unbleached Linen", "Resort Capsule • Summer", "Poplin linen shirting, sand tailored shorts, leather slides")
+                )
+            }
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(trendingCards) { (title, tag, desc) ->
+                    Surface(
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.surface,
+                        shadowElevation = 2.dp,
+                        modifier = Modifier
+                            .width(248.dp)
+                            .clip(MaterialTheme.shapes.large)
+                            .clickable { onNavigateToSubScreen("DISCOVER") }
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = tag.uppercase(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = title,
+                                style = MaterialTheme.typography.titleLarge,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = desc,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 7. Today's Selected Outfit
+        item {
+            EditorialSectionHeader(
+                title = "Outfit of the Day",
                 actionLabel = "Calendar",
                 onActionClick = onNavigateToCalendar
             )
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(12.dp))
             if (todayOutfit != null) {
-                OutlinedCard(
+                Surface(
                     shape = MaterialTheme.shapes.large,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    color = MaterialTheme.colorScheme.surface,
+                    shadowElevation = 2.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -346,32 +720,43 @@ fun HomeScreen(
                     ) {
                         OutfitCollagePreview(
                             items = todayOutfit.items.map { it.second },
-                            modifier = Modifier.size(104.dp)
+                            modifier = Modifier.size(96.dp)
                         )
                         Spacer(modifier = Modifier.width(16.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = todayOutfit.outfit.occasion.uppercase(),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = todayOutfit.outfit.title,
                                 style = MaterialTheme.typography.headlineSmall,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = "${todayOutfit.items.size} pieces • Worn ${todayOutfit.outfit.wearCount}x",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Spacer(modifier = Modifier.height(10.dp))
                             Button(
-                                onClick = { onMarkOutfitWornToday(todayOutfit.outfit) },
-                                shape = MaterialTheme.shapes.small,
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    justMarkedWornToday = true
+                                    onMarkOutfitWornToday(todayOutfit.outfit)
+                                },
+                                shape = RoundedCornerShape(16.dp),
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                                 modifier = Modifier
-                                    .minimumInteractiveComponentSize()
+                                    .heightIn(min = 44.dp)
                                     .testTag("mark_today_outfit_worn_btn")
                             ) {
                                 Icon(
@@ -380,7 +765,12 @@ fun HomeScreen(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Mark Worn Today")
+                                Text(
+                                    text = if (justMarkedWornToday) "Worn Today ✓" else "Mark Worn Today",
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
                     }
@@ -397,21 +787,20 @@ fun HomeScreen(
             }
         }
 
-        // 6. Recently Added Clothing
+        // 8. Recently Added Clothing
         item {
             EditorialSectionHeader(
-                overline = "LATEST PIECES",
-                title = "Recently Added Clothing",
+                title = "Recently Added",
                 actionLabel = "View Closet",
                 onActionClick = onNavigateToWardrobe
             )
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(12.dp))
             if (recentlyAdded.isEmpty()) {
                 EditorialEmptyStateCard(
                     icon = WearlyIcons.Checkroom,
                     title = "Your Digital Closet is Empty",
                     subtitle = "Add your shirts, trousers, dresses, shoes, and accessories to unlock outfit building and analytics.",
-                    primaryButtonText = "Add First Clothing Piece",
+                    primaryButtonText = "Add First Piece",
                     onPrimaryClick = onQuickAddClothing,
                     testTag = "recent_clothing_empty_state"
                 )
@@ -420,11 +809,13 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(recentlyAdded, key = { it.id }) { item ->
-                        OutlinedCard(
+                        Surface(
                             shape = MaterialTheme.shapes.medium,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            color = MaterialTheme.colorScheme.surface,
+                            shadowElevation = 2.dp,
                             modifier = Modifier
-                                .width(148.dp)
+                                .width(152.dp)
+                                .clip(MaterialTheme.shapes.medium)
                                 .clickable { onClothingItemClick(item) }
                         ) {
                             Column(modifier = Modifier.padding(10.dp)) {
@@ -458,181 +849,196 @@ fun HomeScreen(
             }
         }
 
-        // 7. Clothing Category Breakdown
+        // 9. Clothing Category Breakdown (collapsible to keep Home calm)
         if (statistics.clothingByCategory.isNotEmpty()) {
             item {
-                EditorialSectionHeader(
-                    overline = "COMPOSITION",
-                    title = "Clothing Category Breakdown"
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-                OutlinedCard(
-                    shape = MaterialTheme.shapes.large,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                WearlyExpandableSectionCard(
+                    title = "Category Breakdown",
+                    subtitle = "${statistics.clothingByCategory.size} categories • ${statistics.totalClothingItems} pieces",
+                    expanded = showCategoryBreakdown,
+                    onToggle = { showCategoryBreakdown = !showCategoryBreakdown },
+                    toggleTestTag = "home_toggle_category_breakdown"
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        val total = statistics.totalClothingItems.coerceAtLeast(1)
-                        statistics.clothingByCategory.forEach { (category, count) ->
-                            val fraction = count.toFloat() / total.toFloat()
-                            Column {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(
-                                        text = category,
-                                        style = MaterialTheme.typography.titleSmall
-                                    )
-                                    Text(
-                                        text = "$count pcs (${(fraction * 100).toInt()}%)",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(4.dp))
-                                LinearProgressIndicator(
-                                    progress = { fraction },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(7.dp)
-                                        .clip(RoundedCornerShape(50)),
-                                    color = MaterialTheme.colorScheme.primary,
-                                    trackColor = MaterialTheme.colorScheme.surfaceVariant
+                    val total = statistics.totalClothingItems.coerceAtLeast(1)
+                    statistics.clothingByCategory.forEach { (category, count) ->
+                        val fraction = count.toFloat() / total.toFloat()
+                        Column {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = category,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = "$count pcs (${(fraction * 100).toInt()}%)",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
+                            Spacer(modifier = Modifier.height(6.dp))
+                            LinearProgressIndicator(
+                                progress = { fraction },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(6.dp)
+                                    .clip(RoundedCornerShape(50)),
+                                color = MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.colorScheme.surfaceVariant
+                            )
                         }
                     }
                 }
             }
         }
 
-        // 8. Upcoming Outfit Plans & Recently Worn Outfits
+        // 10. Upcoming Outfit Plans & Recently Worn Outfits (progressive disclosure)
         item {
-            EditorialSectionHeader(
-                overline = "SCHEDULE & ROTATION",
-                title = "Upcoming Plans & Recent Wear",
-                actionLabel = "Calendar",
-                onActionClick = onNavigateToCalendar
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            if (upcomingPlans.isEmpty() && recentlyWornHistory.isEmpty()) {
-                OutlinedCard(
-                    shape = MaterialTheme.shapes.large,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                ) {
+            WearlyExpandableSectionCard(
+                title = "Upcoming Plans & Rotation",
+                subtitle = "${upcomingPlans.size} scheduled • ${recentlyWornHistory.size} recent logs",
+                expanded = showUpcomingAndHistory,
+                onToggle = { showUpcomingAndHistory = !showUpcomingAndHistory },
+                toggleTestTag = "home_toggle_upcoming_plans"
+            ) {
+                if (upcomingPlans.isEmpty() && recentlyWornHistory.isEmpty()) {
                     Text(
                         text = "No upcoming calendar plans or logged outfit wear yet. Schedule looks in the Calendar or mark an outfit as worn.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(16.dp)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                }
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    upcomingPlans.forEach { (schedule, detailed) ->
-                        OutlinedCard(
-                            shape = MaterialTheme.shapes.medium,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable(onClick = onNavigateToCalendar)
-                        ) {
-                            Row(
+                    TextButton(
+                        onClick = onNavigateToCalendar,
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Text("Open Calendar", maxLines = 1, softWrap = false)
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        upcomingPlans.forEach { (schedule, detailed) ->
+                            Surface(
+                                shape = MaterialTheme.shapes.medium,
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                    .clip(MaterialTheme.shapes.medium)
+                                    .clickable(onClick = onNavigateToCalendar)
                             ) {
-                                OutfitCollagePreview(
-                                    items = detailed.items.map { it.second },
-                                    modifier = Modifier.size(54.dp)
-                                )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "PLANNED • ${schedule.dateIso}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    OutfitCollagePreview(
+                                        items = detailed.items.map { it.second },
+                                        modifier = Modifier.size(52.dp)
                                     )
-                                    Text(
-                                        text = detailed.outfit.title,
-                                        style = MaterialTheme.typography.titleMedium
-                                    )
-                                    if (schedule.occasionLabel.isNotBlank()) {
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = schedule.occasionLabel,
+                                            text = "PLANNED • ${schedule.dateIso}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = detailed.outfit.title,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        if (schedule.occasionLabel.isNotBlank()) {
+                                            Text(
+                                                text = schedule.occasionLabel,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        recentlyWornHistory.take(3).forEach { log ->
+                            Surface(
+                                shape = MaterialTheme.shapes.medium,
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = WearlyIcons.History,
+                                        contentDescription = "Worn log",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = log.title,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = "${log.dateIso} • ${log.occasion}",
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
                             }
                         }
-                    }
 
-                    recentlyWornHistory.take(3).forEach { log ->
-                        OutlinedCard(
-                            shape = MaterialTheme.shapes.medium,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                            modifier = Modifier.fillMaxWidth()
+                        TextButton(
+                            onClick = onNavigateToCalendar,
+                            modifier = Modifier.align(Alignment.End)
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = WearlyIcons.History,
-                                    contentDescription = "Worn log",
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "WORN ON ${log.dateIso}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Text(
-                                        text = log.title,
-                                        style = MaterialTheme.typography.titleSmall
-                                    )
-                                }
-                                AssistChip(
-                                    onClick = {},
-                                    label = { Text(log.occasion) }
-                                )
-                            }
+                            Text("Open Calendar →", maxLines = 1, softWrap = false)
                         }
                     }
                 }
             }
         }
 
-        // 9. Quick Access to Favorites
+        // 11. Quick Access to Favorites
         if (favoriteClothing.isNotEmpty() || favoriteOutfits.isNotEmpty()) {
             item {
                 EditorialSectionHeader(
                     overline = "STARRED SIGNATURES",
-                    title = "Favorites Quick Access"
+                    title = "Favorites"
                 )
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(14.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(favoriteClothing, key = { "fav_c_${it.id}" }) { item ->
-                        OutlinedCard(
+                        Surface(
                             shape = MaterialTheme.shapes.medium,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            color = MaterialTheme.colorScheme.surface,
+                            shadowElevation = 2.dp,
                             modifier = Modifier
-                                .width(140.dp)
+                                .width(146.dp)
+                                .clip(MaterialTheme.shapes.medium)
                                 .clickable { onClothingItemClick(item) }
                         ) {
-                            Column(modifier = Modifier.padding(10.dp)) {
+                            Column(modifier = Modifier.padding(12.dp)) {
                                 GarmentThumbnailBox(
                                     photoPath = item.thumbnailPath.ifEmpty { item.mainPhotoPath },
                                     colorName = item.color,
@@ -640,9 +1046,9 @@ fun HomeScreen(
                                     contentDescription = item.name,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(100.dp)
+                                        .height(106.dp)
                                 )
-                                Spacer(modifier = Modifier.height(6.dp))
+                                Spacer(modifier = Modifier.height(8.dp))
                                 Text(
                                     text = item.name,
                                     style = MaterialTheme.typography.titleSmall,
@@ -652,7 +1058,9 @@ fun HomeScreen(
                                 Text(
                                     text = "Worn ${item.wearCount}x",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                         }
@@ -660,42 +1068,137 @@ fun HomeScreen(
                 }
             }
         }
+
+        // 12. Respectful one-time milestone rating / feedback card (stacked actions for 360dp safety)
+        if (showFeedbackBanner) {
+            item {
+                WearlyElevatedCard(
+                    shape = RoundedCornerShape(20.dp),
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(WearlySpacing.lg),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(WearlySpacing.md)
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = WearlyIcons.StarFilled,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Love organizing with Wearly?",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "Share a quick star rating or idea.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            TextButton(
+                                onClick = {
+                                    WearlyFeedbackManager.dismissPrompt(context)
+                                    showFeedbackBanner = false
+                                },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Text("Later", maxLines = 1, softWrap = false)
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Button(
+                                onClick = { showFeedbackDialog = true },
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.heightIn(min = 44.dp)
+                            ) {
+                                Text("Rate", maxLines = 1, softWrap = false)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    }
+
+    if (showFeedbackDialog) {
+        WearlyFeedbackDialog(
+            onDismiss = { showFeedbackDialog = false },
+            onSubmitted = { showFeedbackBanner = false }
+        )
     }
 }
 
 @Composable
-private fun FeatureQuickPill(
+internal fun FeatureQuickCard(
     icon: ImageVector,
     label: String,
     onClick: () -> Unit,
     testTag: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    highlighted: Boolean = false
 ) {
     Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        shape = RoundedCornerShape(20.dp),
+        color = if (highlighted) {
+            MaterialTheme.colorScheme.surfaceVariant
+        } else {
+            MaterialTheme.colorScheme.surface
+        },
+        shadowElevation = 2.dp,
         modifier = modifier
-            .minimumInteractiveComponentSize()
-            .clickable(onClick = onClick)
+            .height(60.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .pressScaleFeedback(onClick = onClick)
             .testTag(testTag)
     ) {
-        Column(
-            modifier = Modifier.padding(vertical = 12.dp, horizontal = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = label,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(22.dp)
+                modifier = Modifier.size(24.dp)
             )
-            Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
             )
         }
     }
@@ -709,27 +1212,41 @@ private fun SummaryMetricCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    OutlinedCard(
+    Surface(
         shape = MaterialTheme.shapes.large,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
-        modifier = modifier.clickable(onClick = onClick)
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 2.dp,
+        modifier = modifier
+            .clip(MaterialTheme.shapes.large)
+            .clickable(onClick = onClick)
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp)
         ) {
+            Box(
+                modifier = Modifier
+                    .width(20.dp)
+                    .height(2.5.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(MaterialTheme.colorScheme.primary)
+            )
+            Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = value,
-                style = MaterialTheme.typography.headlineLarge,
+                style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
+                softWrap = false,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
@@ -737,6 +1254,7 @@ private fun SummaryMetricCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
+                softWrap = false,
                 overflow = TextOverflow.Ellipsis
             )
         }

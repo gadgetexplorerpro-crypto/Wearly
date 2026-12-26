@@ -102,8 +102,7 @@ class WearlyAccountRepository(
         email: String?,
         photoUrl: String?,
         wardrobeCount: Int,
-        outfitCount: Int,
-        githubBaseUrl: String
+        outfitCount: Int
     ): Result<Unit> = withContext(Dispatchers.IO) {
         var docPath = "users/unauthenticated"
         try {
@@ -114,7 +113,6 @@ class WearlyAccountRepository(
             val safeName = displayName.trim().ifBlank { "Wearly Member" }.take(120)
             val safeEmail = email?.trim()?.takeIf { it.isNotEmpty() }?.take(200)
             val safePhoto = photoUrl?.trim()?.takeIf { it.isNotEmpty() }?.take(500)
-            val safeGithub = githubBaseUrl.trim().takeIf { it.isNotEmpty() }?.take(300)
             val safeItems = wardrobeCount.coerceIn(0, 100000)
             val safeOutfits = outfitCount.coerceIn(0, 100000)
 
@@ -129,7 +127,6 @@ class WearlyAccountRepository(
                     "acceptedTermsVersion" to WearlyLegalConfig.TERMS_VERSION,
                     "wardrobeItemCount" to safeItems,
                     "outfitCount" to safeOutfits,
-                    "githubLegalBaseUrl" to safeGithub,
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
                 ).filterValues { it != null } as Map<String, Any>
@@ -155,7 +152,6 @@ class WearlyAccountRepository(
                 )
                 if (safeEmail != null) updatePayload["email"] = safeEmail
                 if (safePhoto != null) updatePayload["photoUrl"] = safePhoto
-                if (safeGithub != null) updatePayload["githubLegalBaseUrl"] = safeGithub
                 userDocRef.update(updatePayload).await()
             }
             Result.success(Unit)
@@ -169,8 +165,7 @@ class WearlyAccountRepository(
 
     suspend fun syncWardrobeSummary(
         itemCount: Int,
-        outfitCount: Int,
-        githubBaseUrl: String
+        outfitCount: Int
     ): Result<Unit> = withContext(Dispatchers.IO) {
         var docPath = "users/unauthenticated"
         try {
@@ -180,16 +175,12 @@ class WearlyAccountRepository(
 
             val safeItems = itemCount.coerceIn(0, 100000)
             val safeOutfits = outfitCount.coerceIn(0, 100000)
-            val safeGithub = githubBaseUrl.trim().takeIf { it.isNotEmpty() }?.take(300)
 
             val updatePayload = mutableMapOf<String, Any>(
                 "wardrobeItemCount" to safeItems,
                 "outfitCount" to safeOutfits,
                 "updatedAt" to FieldValue.serverTimestamp()
             )
-            if (safeGithub != null) {
-                updatePayload["githubLegalBaseUrl"] = safeGithub
-            }
             userDocRef.update(updatePayload).await()
 
             val summaryRef = userDocRef.collection("data_records").document("wardrobe_summary")

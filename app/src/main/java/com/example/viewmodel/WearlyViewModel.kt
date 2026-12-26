@@ -203,7 +203,10 @@ class WearlyViewModel(application: Application) : AndroidViewModel(application) 
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), WardrobeStatistics())
 
     init {
-        billingManager.startConnection()
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            kotlinx.coroutines.delay(350L)
+            billingManager.startConnection()
+        }
     }
 
     fun todayIsoDate(): String {

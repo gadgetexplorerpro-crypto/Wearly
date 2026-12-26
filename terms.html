@@ -6,12 +6,13 @@
   <title>Terms &amp; Conditions — Wearly</title>
   <style>
     :root {
-      --bg: #faf7f2;
-      --surface: #ffffff;
-      --text: #1c1917;
-      --muted: #57534e;
-      --accent: #7c4a32;
-      --border: #e7e0d8;
+      --bg: #FAF8F5;
+      --surface: #FFFFFF;
+      --soft: #F3EDE4;
+      --text: #1A1A1A;
+      --muted: #6B6258;
+      --accent: #8C6D3B;
+      --border: #ECE6DC;
     }
     * { box-sizing: border-box; }
     body {
@@ -29,20 +30,28 @@
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 18px;
+      border-radius: 20px;
       padding: 28px;
+      box-shadow: 0 2px 10px rgba(26, 26, 26, 0.04);
     }
-    nav a {
+    nav { margin-bottom: 16px; }
+    nav a, a {
       color: var(--accent);
       text-decoration: none;
       font-weight: 600;
-      font-size: 0.92rem;
     }
-    h1 { margin: 12px 0 4px; font-size: 1.9rem; }
+    a:hover { text-decoration: underline; }
+    h1 { margin: 4px 0 6px; font-size: 1.9rem; }
     .meta { color: var(--muted); font-size: 0.92rem; margin-bottom: 24px; }
-    h2 { margin-top: 26px; font-size: 1.2rem; color: var(--accent); }
+    h2 { margin-top: 26px; font-size: 1.18rem; color: var(--accent); }
     ul { padding-left: 20px; }
-    li { margin-bottom: 6px; }
+    li { margin-bottom: 8px; }
+    code {
+      background: var(--soft);
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 0.88em;
+    }
   </style>
 </head>
 <body>
@@ -51,7 +60,8 @@
     <div class="card">
       <h1>Terms &amp; Conditions</h1>
       <p class="meta">
-        App: <strong>Wearly — Digital Wardrobe &amp; Outfit Planner</strong> (<code>com.wearly.vxrplm</code>)<br />
+        App Name: <strong>Wearly</strong> (Android Package: <code>com.wearly.vxrplm</code>)<br />
+        Developer Contact: <a href="mailto:gadgetexplorerpro@gmail.com">gadgetexplorerpro@gmail.com</a><br />
         Version 1.0 &middot; Effective Date: December 2026
       </p>
 
@@ -69,37 +79,36 @@
 
       <h2>3. User Content &amp; Ownership</h2>
       <p>
-        You retain 100% ownership of the clothing photographs, item tags, outfit notes, and calendar plans
-        you create in Wearly. Wearly does not claim ownership over your content and only processes it to
-        deliver wardrobe organization features to you.
+        You retain 100% ownership of the clothing photographs, item tags, outfit notes, calendar plans, and
+        personal measurements you create in Wearly. Wearly does not claim ownership over your content and only
+        processes it to deliver wardrobe organization and AI Stylist features to you.
       </p>
 
-      <h2>4. Acceptable Use</h2>
+      <h2>4. Subscriptions &amp; Google Play Billing</h2>
+      <p>
+        Optional Wearly Pro subscriptions are billed through Google Play and renew automatically unless canceled
+        in Google Play Subscriptions at least 24 hours before the end of the current billing period.
+      </p>
+
+      <h2>5. Acceptable Use</h2>
       <ul>
         <li>Use Wearly strictly for personal, non-commercial wardrobe organization unless otherwise authorized.</li>
         <li>Do not attempt to bypass authentication, probe Firestore security rules, or disrupt Firebase services.</li>
         <li>Do not reverse-engineer, redistribute, or misuse the application in violation of applicable law.</li>
       </ul>
 
-      <h2>5. Account Termination &amp; Data Erasure</h2>
+      <h2>6. Account Termination &amp; Data Erasure</h2>
       <p>
         You can delete your wardrobe data (<a href="./delete-data.html">Delete Data</a>) or terminate your
-        entire account (<a href="./delete-account.html">Delete Account</a>) directly inside the Wearly app.
-        Uninstalling the app removes local device storage, and in-app deletion immediately removes cloud records.
+        entire account (<a href="./delete-account.html">Delete Account</a>) directly inside the Wearly app under
+        <strong>Profile &rarr; Data &amp; Account Deletion</strong> or via email request.
       </p>
 
-      <h2>6. Disclaimers &amp; Limitation of Liability</h2>
+      <h2>7. Disclaimers &amp; Limitation of Liability</h2>
       <p>
         Wearly is provided on an &ldquo;as is&rdquo; and &ldquo;as available&rdquo; basis without warranties of
-        any kind, express or implied. Because clothing photographs are stored locally on your device, we encourage
-        keeping personal backups of irreplaceable photos. To the fullest extent permitted by law, the developer
-        is not liable for indirect, incidental, or consequential damages arising from app usage or data loss.
-      </p>
-
-      <h2>7. Updates to These Terms</h2>
-      <p>
-        We may update these Terms &amp; Conditions from time to time. Material updates will be reflected by
-        revising the effective date and version number on this page and inside the Wearly app.
+        any kind, express or implied. AI styling suggestions are for informational purposes only. Because clothing
+        photographs are stored locally on your device, we encourage exporting backups regularly in Profile.
       </p>
 
       <h2>8. Contact</h2>

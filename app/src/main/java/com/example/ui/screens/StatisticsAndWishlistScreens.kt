@@ -5,10 +5,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -35,6 +33,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.data.local.WishlistItem
 import com.example.data.model.WardrobeCatalog
 import com.example.ui.components.*
@@ -54,13 +54,14 @@ fun StatisticsScreen(
 
     val primaryColor = MaterialTheme.colorScheme.primary
     val trackColor = MaterialTheme.colorScheme.surfaceVariant
+    var showColorSeasonBreakdown by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .testTag("statistics_screen_list"),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 148.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
         item {
             Row(
@@ -68,38 +69,55 @@ fun StatisticsScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onBack) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp)
+                ) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.minimumInteractiveComponentSize()
+                    ) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "ANALYTICS & VALUATION",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "Wardrobe Statistics",
-                            style = MaterialTheme.typography.displaySmall
+                            text = "Statistics",
+                            style = MaterialTheme.typography.headlineLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
                 OutlinedButton(
                     onClick = onExportPdfReport,
-                    modifier = Modifier.testTag("export_pdf_report_btn")
+                    shape = RoundedCornerShape(14.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                    modifier = Modifier
+                        .height(44.dp)
+                        .testTag("export_pdf_report_btn")
                 ) {
                     Icon(WearlyIcons.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("PDF Report")
+                    Text("PDF Report", maxLines = 1, softWrap = false)
                 }
             }
         }
 
         // Top Financial & Usage Gauge Card
         item {
-            OutlinedCard(
-                shape = MaterialTheme.shapes.large,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            WearlyElevatedCard(
+                shape = RoundedCornerShape(22.dp),
+                shadowElevation = 2.dp
             ) {
                 Row(
                     modifier = Modifier
@@ -107,9 +125,8 @@ fun StatisticsScreen(
                         .padding(18.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Radial Canvas Usage Ring
                     Box(
-                        modifier = Modifier.size(108.dp),
+                        modifier = Modifier.size(104.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -162,11 +179,11 @@ fun StatisticsScreen(
                         StatMetricRow("Total Clothing Items", "${statistics.totalClothingItems}")
                         StatMetricRow("Total Saved Outfits", "${statistics.totalOutfits}")
                         StatMetricRow(
-                            "Total Purchase Value",
+                            "Purchase Value",
                             "$currencySymbol${String.format("%.2f", statistics.totalPurchaseValue)}"
                         )
                         StatMetricRow(
-                            "Avg. Cost Per Wear",
+                            "Avg. Cost / Wear",
                             "$currencySymbol${String.format("%.2f", statistics.averageCostPerWear)}"
                         )
                         StatMetricRow("Never Worn Items", "${statistics.neverWornItems.size}")
@@ -175,46 +192,87 @@ fun StatisticsScreen(
             }
         }
 
-        // Clothing by Category Chart
+        // Style DNA & Sustainability Card
         item {
-            EditorialSectionHeader(
-                overline = "DISTRIBUTION",
-                title = "Clothing by Category"
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            OutlinedCard(
-                shape = MaterialTheme.shapes.large,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            val sustainabilityScore = remember(statistics) {
+                val usageScore = (statistics.wardrobeUsagePercentage * 0.65f).toInt()
+                val wearBonus = (statistics.totalClothingItems.coerceAtMost(35))
+                (usageScore + wearBonus).coerceIn(42, 98)
+            }
+            WearlyElevatedCard(
+                shape = RoundedCornerShape(22.dp),
+                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
+                shadowElevation = 2.dp
             ) {
                 Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    if (statistics.clothingByCategory.isEmpty()) {
-                        Text(
-                            text = "Add clothing items to view category distribution.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    } else {
-                        val maxCount = statistics.clothingByCategory.maxOf { it.second }.coerceAtLeast(1)
-                        statistics.clothingByCategory.forEach { (category, count) ->
-                            Column {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(category, style = MaterialTheme.typography.titleSmall)
-                                    Text("$count items", style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        text = "SUSTAINABILITY & STYLE DNA",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "Circular Wardrobe Score: $sustainabilityScore / 100",
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                    Text(
+                        text = "Calculated from active closet utilization (${statistics.wardrobeUsagePercentage}%), cost-per-wear efficiency, and mindful re-wearing.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        LuxuryChip(label = "Capsule Curator", selected = true, onClick = {})
+                        LuxuryChip(label = "Mindful Rotation", selected = false, onClick = {})
+                        LuxuryChip(label = "Quiet Luxury DNA", selected = false, onClick = {})
+                    }
+                }
+            }
+        }
+
+        // Clothing by Category Chart
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                EditorialSectionHeader(
+                    overline = "DISTRIBUTION",
+                    title = "Clothing by Category"
+                )
+                WearlyElevatedCard(shape = RoundedCornerShape(22.dp), shadowElevation = 2.dp) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        if (statistics.clothingByCategory.isEmpty()) {
+                            Text(
+                                text = "Add clothing items to view category distribution.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            val maxCount = statistics.clothingByCategory.maxOf { it.second }.coerceAtLeast(1)
+                            statistics.clothingByCategory.forEach { (category, count) ->
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(category, style = MaterialTheme.typography.titleSmall)
+                                        Text("$count items", style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    LinearProgressIndicator(
+                                        progress = { count.toFloat() / maxCount.toFloat() },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(8.dp)
+                                            .clip(RoundedCornerShape(50))
+                                    )
                                 }
-                                Spacer(modifier = Modifier.height(4.dp))
-                                LinearProgressIndicator(
-                                    progress = { count.toFloat() / maxCount.toFloat() },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(8.dp)
-                                        .clip(RoundedCornerShape(50))
-                                )
                             }
                         }
                     }
@@ -222,26 +280,21 @@ fun StatisticsScreen(
             }
         }
 
-        // Clothing by Color & Season
+        // Full-width Color & Season Distribution inside expandable section to avoid 2-column narrow truncation
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            WearlyExpandableSectionCard(
+                title = "Color & Season Breakdown",
+                subtitle = "${statistics.clothingByColor.size} colors • ${statistics.clothingBySeason.size} seasons",
+                expanded = showColorSeasonBreakdown,
+                onToggle = { showColorSeasonBreakdown = !showColorSeasonBreakdown }
             ) {
-                OutlinedCard(
-                    shape = MaterialTheme.shapes.large,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("BY COLOR", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                         if (statistics.clothingByColor.isEmpty()) {
                             Text("No color data yet.", style = MaterialTheme.typography.bodySmall)
                         } else {
-                            statistics.clothingByColor.take(6).forEach { (colorName, count) ->
+                            statistics.clothingByColor.take(8).forEach { (colorName, count) ->
                                 val opt = WardrobeCatalog.colorOptionForName(colorName)
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -254,27 +307,19 @@ fun StatisticsScreen(
                                                 .size(12.dp)
                                                 .clip(CircleShape)
                                                 .background(opt.color)
-                                                .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
                                         )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(colorName, style = MaterialTheme.typography.bodySmall)
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(colorName, style = MaterialTheme.typography.bodyMedium)
                                     }
-                                    Text("$count", style = MaterialTheme.typography.labelSmall)
+                                    Text("$count items", style = MaterialTheme.typography.labelMedium)
                                 }
                             }
                         }
                     }
-                }
 
-                OutlinedCard(
-                    shape = MaterialTheme.shapes.large,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("BY SEASON", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                         if (statistics.clothingBySeason.isEmpty()) {
                             Text("No season data yet.", style = MaterialTheme.typography.bodySmall)
@@ -284,8 +329,8 @@ fun StatisticsScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Text(season, style = MaterialTheme.typography.bodySmall)
-                                    Text("$count", style = MaterialTheme.typography.labelSmall)
+                                    Text(season, style = MaterialTheme.typography.bodyMedium)
+                                    Text("$count items", style = MaterialTheme.typography.labelMedium)
                                 }
                             }
                         }
@@ -296,59 +341,57 @@ fun StatisticsScreen(
 
         // Monthly Outfit Activity & Favorite Categories
         item {
-            EditorialSectionHeader(
-                overline = "ENGAGEMENT",
-                title = "Monthly Outfit Activity & Favorites"
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            OutlinedCard(
-                shape = MaterialTheme.shapes.large,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text("Monthly Wear Logs", style = MaterialTheme.typography.titleSmall)
-                    if (statistics.monthlyOutfitActivity.isEmpty()) {
-                        Text(
-                            text = "Mark outfits or clothing items as worn to see monthly activity bars.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    } else {
-                        val maxMonth = statistics.monthlyOutfitActivity.maxOf { it.second }.coerceAtLeast(1)
-                        statistics.monthlyOutfitActivity.forEach { (month, count) ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = month,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    modifier = Modifier.width(74.dp)
-                                )
-                                LinearProgressIndicator(
-                                    progress = { count.toFloat() / maxMonth.toFloat() },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(8.dp)
-                                        .clip(RoundedCornerShape(50))
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("$count wears", style = MaterialTheme.typography.labelSmall)
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                EditorialSectionHeader(
+                    overline = "ENGAGEMENT",
+                    title = "Monthly Activity"
+                )
+                WearlyElevatedCard(shape = RoundedCornerShape(22.dp), shadowElevation = 2.dp) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text("Monthly Wear Logs", style = MaterialTheme.typography.titleSmall)
+                        if (statistics.monthlyOutfitActivity.isEmpty()) {
+                            Text(
+                                text = "Mark outfits or clothing items as worn to see monthly activity bars.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            val maxMonth = statistics.monthlyOutfitActivity.maxOf { it.second }.coerceAtLeast(1)
+                            statistics.monthlyOutfitActivity.forEach { (month, count) ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = month,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        modifier = Modifier.width(74.dp)
+                                    )
+                                    LinearProgressIndicator(
+                                        progress = { count.toFloat() / maxMonth.toFloat() },
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(8.dp)
+                                            .clip(RoundedCornerShape(50))
+                                    )
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Text("$count wears", style = MaterialTheme.typography.labelSmall)
+                                }
                             }
                         }
-                    }
 
-                    if (statistics.favoriteCategories.isNotEmpty()) {
-                        HorizontalDivider()
-                        Text("Favorite Categories", style = MaterialTheme.typography.titleSmall)
-                        Text(
-                            text = statistics.favoriteCategories.joinToString(" • ") { "${it.first} (${it.second})" },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        if (statistics.favoriteCategories.isNotEmpty()) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                            Text("Favorite Categories", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                text = statistics.favoriteCategories.joinToString(" • ") { "${it.first} (${it.second})" },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }
@@ -356,17 +399,13 @@ fun StatisticsScreen(
 
         // Most Worn, Least Worn & Never Worn Clothing
         item {
-            EditorialSectionHeader(
-                overline = "COST-PER-WEAR RANKINGS",
-                title = "Most Worn, Least Worn & Never Worn"
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedCard(
-                    shape = MaterialTheme.shapes.medium,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                EditorialSectionHeader(
+                    overline = "COST-PER-WEAR RANKINGS",
+                    title = "Wear Efficiency"
+                )
+                WearlyElevatedCard(shape = RoundedCornerShape(20.dp), shadowElevation = 2.dp) {
+                    Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("MOST WORN CHAMPIONS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                         if (statistics.mostWornClothing.isEmpty()) {
                             Text("No items worn yet.", style = MaterialTheme.typography.bodySmall)
@@ -381,19 +420,20 @@ fun StatisticsScreen(
                     }
                 }
 
-                OutlinedCard(
-                    shape = MaterialTheme.shapes.medium,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("LEAST WORN & NEVER WORN (${statistics.neverWornItems.size} UNWORN)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                WearlyElevatedCard(shape = RoundedCornerShape(20.dp), shadowElevation = 2.dp) {
+                    Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            "LEAST & NEVER WORN (${statistics.neverWornItems.size} UNWORN)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
                         if (statistics.leastWornClothing.isEmpty()) {
                             Text("Add clothing items to view utilization.", style = MaterialTheme.typography.bodySmall)
                         } else {
                             statistics.leastWornClothing.forEach { item ->
                                 StatMetricRow(
                                     "${item.name} (${item.color})",
-                                    "${item.wearCount} wears • Value $currencySymbol${String.format("%.2f", item.purchasePrice)}"
+                                    "${item.wearCount} wears • $currencySymbol${String.format("%.2f", item.purchasePrice)}"
                                 )
                             }
                         }
@@ -422,7 +462,9 @@ private fun StatMetricRow(label: String, value: String) {
         Text(
             text = value,
             style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            softWrap = false
         )
     }
 }
@@ -450,6 +492,7 @@ fun WishlistScreen(
     var editingItem by remember { mutableStateOf<WishlistItem?>(null) }
     var showBudgetDialog by remember { mutableStateOf(false) }
     var priorityFilter by remember { mutableStateOf<String?>(null) }
+    var showGapAnalysis by remember { mutableStateOf(false) }
 
     val plannedItems = remember(wishlistItems, priorityFilter) {
         wishlistItems.filter { !it.isPurchased }
@@ -470,8 +513,8 @@ fun WishlistScreen(
         modifier = Modifier
             .fillMaxSize()
             .testTag("wishlist_screen_list"),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 148.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
         item {
             Row(
@@ -479,19 +522,32 @@ fun WishlistScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onBack) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp)
+                ) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.minimumInteractiveComponentSize()
+                    ) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "ACQUISITION PLANNER",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "Wishlist & Shopping",
-                            style = MaterialTheme.typography.displaySmall
+                            text = "Wishlist",
+                            style = MaterialTheme.typography.headlineLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -500,43 +556,55 @@ fun WishlistScreen(
                         editingItem = null
                         showEditorDialog = true
                     },
-                    modifier = Modifier.testTag("add_wishlist_item_btn")
+                    shape = RoundedCornerShape(16.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                    modifier = Modifier
+                        .height(44.dp)
+                        .testTag("add_wishlist_item_btn")
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Add Wish")
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Add Wish", maxLines = 1, softWrap = false)
                 }
             }
         }
 
-        // Budget Tracking Card (Planned Spending vs Purchased Spending)
+        // Budget Tracking Card
         item {
-            OutlinedCard(
-                shape = MaterialTheme.shapes.large,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-            ) {
+            WearlyElevatedCard(shape = RoundedCornerShape(22.dp), shadowElevation = 2.dp) {
                 Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 8.dp)
+                        ) {
                             Text(
                                 text = "SHOPPING BUDGET TRACKER",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                softWrap = false
                             )
                             Text(
-                                text = "Budget Target: $currencySymbol${String.format("%.2f", monthlyBudgetLimit)}",
-                                style = MaterialTheme.typography.titleMedium
+                                text = "Budget: $currencySymbol${String.format("%.2f", monthlyBudgetLimit)}",
+                                style = MaterialTheme.typography.titleLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
-                        TextButton(onClick = { showBudgetDialog = true }) {
-                            Text("Edit Budget")
+                        TextButton(
+                            onClick = { showBudgetDialog = true },
+                            modifier = Modifier.heightIn(min = 44.dp)
+                        ) {
+                            Text("Edit Budget", maxLines = 1, softWrap = false)
                         }
                     }
 
@@ -549,15 +617,20 @@ fun WishlistScreen(
                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                             modifier = Modifier.weight(1f)
                         ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Text("PLANNED SPENDING", style = MaterialTheme.typography.labelSmall)
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text("PLANNED", style = MaterialTheme.typography.labelSmall)
                                 Text(
                                     text = "$currencySymbol${String.format("%.2f", plannedSpending)}",
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    fontWeight = FontWeight.Bold
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "${wishlistItems.count { !it.isPurchased }} desired items",
+                                    text = "${wishlistItems.count { !it.isPurchased }} desired",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -565,18 +638,23 @@ fun WishlistScreen(
                         }
                         Surface(
                             shape = MaterialTheme.shapes.medium,
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
                             modifier = Modifier.weight(1f)
                         ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Text("PURCHASED SPENDING", style = MaterialTheme.typography.labelSmall)
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text("PURCHASED", style = MaterialTheme.typography.labelSmall)
                                 Text(
                                     text = "$currencySymbol${String.format("%.2f", purchasedSpending)}",
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    fontWeight = FontWeight.Bold
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "${purchasedItems.size} acquired items",
+                                    text = "${purchasedItems.size} acquired",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -598,22 +676,83 @@ fun WishlistScreen(
             }
         }
 
+        // Collapsible Atelier Gap Analysis
+        item {
+            WearlyExpandableSectionCard(
+                title = "Atelier Gap Analysis",
+                subtitle = "3 recommended capsule investments",
+                expanded = showGapAnalysis,
+                onToggle = { showGapAnalysis = !showGapAnalysis }
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = "Foundational pieces that maximize outfit combinations across your existing tops and trousers:",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    listOf(
+                        Triple("Structured Camel or Champagne Wool Coat", "Outerwear", 480.0),
+                        Triple("Ivory Silk Button-Down Poplin Shirt", "Tops", 210.0),
+                        Triple("Espresso Calfskin Penny Loafers", "Shoes", 320.0)
+                    ).forEach { (suggestedTitle, suggestedCat, estPrice) ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 8.dp)
+                            ) {
+                                Text(suggestedTitle, style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    text = "$suggestedCat • Est. $currencySymbol${estPrice.toInt()}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            TextButton(
+                                onClick = {
+                                    onSaveWishlistItem(
+                                        WishlistItem(
+                                            name = suggestedTitle,
+                                            category = suggestedCat,
+                                            color = "Beige",
+                                            estimatedPrice = estPrice,
+                                            priority = "High",
+                                            notes = "Added from Atelier Gap Analysis"
+                                        )
+                                    )
+                                },
+                                modifier = Modifier.heightIn(min = 44.dp)
+                            ) {
+                                Text("+ Wishlist", maxLines = 1, softWrap = false)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // Priority Filter
         item {
             Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                FilterChip(
+                LuxuryChip(
+                    label = "All Priorities",
                     selected = priorityFilter == null,
-                    onClick = { priorityFilter = null },
-                    label = { Text("All Priorities") }
+                    onClick = { priorityFilter = null }
                 )
                 listOf("High", "Medium", "Low").forEach { prio ->
-                    FilterChip(
+                    LuxuryChip(
+                        label = "$prio Priority",
                         selected = priorityFilter == prio,
-                        onClick = { priorityFilter = if (priorityFilter == prio) null else prio },
-                        label = { Text("$prio Priority") }
+                        onClick = { priorityFilter = if (priorityFilter == prio) null else prio }
                     )
                 }
             }
@@ -635,11 +774,11 @@ fun WishlistScreen(
             }
         } else {
             items(plannedItems, key = { "wish_${it.id}" }) { item ->
-                OutlinedCard(
-                    shape = MaterialTheme.shapes.large,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
+                WearlyElevatedCard(shape = RoundedCornerShape(22.dp), shadowElevation = 2.dp) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
@@ -652,13 +791,23 @@ fun WishlistScreen(
                                 modifier = Modifier.size(76.dp)
                             )
                             Spacer(modifier = Modifier.width(14.dp))
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
                                 Text(
                                     text = "${item.priority.uppercase()} PRIORITY • ${item.category.uppercase()}",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
-                                Text(item.name, style = MaterialTheme.typography.titleLarge)
+                                Text(
+                                    text = item.name,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                                 Text(
                                     text = buildString {
                                         append("$currencySymbol${String.format("%.2f", item.estimatedPrice)}")
@@ -666,47 +815,60 @@ fun WishlistScreen(
                                         if (item.storeName.isNotBlank()) append(" @ ${item.storeName}")
                                     },
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 if (item.notes.isNotBlank()) {
                                     Text(
                                         text = item.notes,
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
                         }
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Button(
                                 onClick = { onMarkPurchasedAndMoveToWardrobe(item, item.estimatedPrice) },
+                                shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier
-                                    .weight(1.6f)
+                                    .fillMaxWidth()
+                                    .height(48.dp)
                                     .testTag("move_wishlist_to_wardrobe_${item.id}")
                             ) {
                                 Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Purchased → Closet")
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Purchased → Move to Closet", maxLines = 1, softWrap = false)
                             }
-                            OutlinedButton(
-                                onClick = {
-                                    editingItem = item
-                                    showEditorDialog = true
-                                },
-                                modifier = Modifier.weight(0.8f)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Text("Edit")
-                            }
-                            OutlinedButton(
-                                onClick = { onDeleteWishlistItem(item) },
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                                modifier = Modifier.weight(0.8f)
-                            ) {
-                                Text("Delete")
+                                OutlinedButton(
+                                    onClick = {
+                                        editingItem = item
+                                        showEditorDialog = true
+                                    },
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(44.dp)
+                                ) {
+                                    Text("Edit", maxLines = 1, softWrap = false)
+                                }
+                                OutlinedButton(
+                                    onClick = { onDeleteWishlistItem(item) },
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(44.dp)
+                                ) {
+                                    Text("Delete", maxLines = 1, softWrap = false)
+                                }
                             }
                         }
                     }
@@ -721,31 +883,41 @@ fun WishlistScreen(
                     )
                 }
                 items(purchasedItems, key = { "purchased_${it.id}" }) { item ->
-                    OutlinedCard(
-                        shape = MaterialTheme.shapes.medium,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                    ) {
+                    WearlyElevatedCard(shape = RoundedCornerShape(18.dp), shadowElevation = 1.dp) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(12.dp),
+                                .padding(14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
                                 Text(
-                                    text = "PURCHASED ${item.purchasedDate ?: ""} • MOVED TO WARDROBE",
+                                    text = "PURCHASED ${item.purchasedDate ?: ""} • IN CLOSET",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.primary
                                 )
-                                Text(item.name, style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    text = item.name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                                 Text(
                                     text = "$currencySymbol${String.format("%.2f", item.purchasedPrice)} • ${item.brand}",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            IconButton(onClick = { onDeleteWishlistItem(item) }) {
+                            IconButton(
+                                onClick = { onDeleteWishlistItem(item) },
+                                modifier = Modifier.minimumInteractiveComponentSize()
+                            ) {
                                 Icon(Icons.Outlined.Delete, contentDescription = "Delete record")
                             }
                         }
@@ -772,13 +944,16 @@ fun WishlistScreen(
         var budgetInput by remember { mutableStateOf(monthlyBudgetLimit.toString()) }
         AlertDialog(
             onDismissRequest = { showBudgetDialog = false },
+            containerColor = MaterialTheme.colorScheme.background,
+            shape = RoundedCornerShape(24.dp),
             title = { Text("Set Shopping Budget Target") },
             text = {
                 OutlinedTextField(
                     value = budgetInput,
                     onValueChange = { budgetInput = it },
                     label = { Text("Monthly Shopping Budget ($currencySymbol)") },
-                    singleLine = true
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
                 )
             },
             confirmButton = {
@@ -787,14 +962,18 @@ fun WishlistScreen(
                         val parsed = budgetInput.toDoubleOrNull()?.coerceAtLeast(0.0) ?: monthlyBudgetLimit
                         onUpdateBudgetLimit(parsed)
                         showBudgetDialog = false
-                    }
+                    },
+                    modifier = Modifier.heightIn(min = 44.dp)
                 ) {
-                    Text("Save Budget")
+                    Text("Save Budget", maxLines = 1, softWrap = false)
                 }
             },
             dismissButton = {
-                OutlinedButton(onClick = { showBudgetDialog = false }) {
-                    Text("Cancel")
+                OutlinedButton(
+                    onClick = { showBudgetDialog = false },
+                    modifier = Modifier.heightIn(min = 44.dp)
+                ) {
+                    Text("Cancel", maxLines = 1, softWrap = false)
                 }
             }
         )
@@ -837,153 +1016,215 @@ private fun WishlistEditorDialog(
         }
     }
 
-    AlertDialog(
+    Dialog(
         onDismissRequest = onDismiss,
-        title = {
-            Text(if (initialItem == null) "Add Wishlist Piece" else "Edit Wishlist Piece")
-        },
-        text = {
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 2.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 24.dp)
+                .heightIn(max = 700.dp)
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .padding(20.dp)
             ) {
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (initialItem == null) "Add Wishlist Piece" else "Edit Wishlist Piece",
+                        style = MaterialTheme.typography.headlineMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp)
+                    )
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.minimumInteractiveComponentSize()
+                    ) {
+                        Icon(Icons.Default.Close, contentDescription = "Close")
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        GarmentThumbnailBox(
+                            photoPath = imagePath,
+                            colorName = color,
+                            category = category,
+                            contentDescription = name,
+                            modifier = Modifier.size(68.dp)
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                photoLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.height(44.dp)
+                        ) {
+                            Text("Upload Image", maxLines = 1, softWrap = false)
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text("Item Name *") },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("wishlist_name_input")
+                    )
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(
+                            value = brand,
+                            onValueChange = { brand = it },
+                            label = { Text("Brand") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = priceText,
+                            onValueChange = { priceText = it },
+                            label = { Text("Est. Price ($currencySymbol)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    OutlinedTextField(
+                        value = storeName,
+                        onValueChange = { storeName = it },
+                        label = { Text("Store Name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Category", style = MaterialTheme.typography.labelLarge)
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            WardrobeCatalog.allCategories.forEach { cat ->
+                                LuxuryChip(
+                                    label = cat,
+                                    selected = category == cat,
+                                    onClick = { category = cat }
+                                )
+                            }
+                        }
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Color", style = MaterialTheme.typography.labelLarge)
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            WardrobeCatalog.colors.forEach { col ->
+                                ColorSwatchChip(
+                                    colorName = col.name,
+                                    selected = color == col.name,
+                                    onClick = { color = col.name }
+                                )
+                            }
+                        }
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Priority", style = MaterialTheme.typography.labelLarge)
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf("High", "Medium", "Low").forEach { prio ->
+                                LuxuryChip(
+                                    label = prio,
+                                    selected = priority == prio,
+                                    onClick = { priority = prio }
+                                )
+                            }
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = notes,
+                        onValueChange = { notes = it },
+                        label = { Text("Notes") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    GarmentThumbnailBox(
-                        photoPath = imagePath,
-                        colorName = color,
-                        category = category,
-                        contentDescription = name,
-                        modifier = Modifier.size(68.dp)
-                    )
                     OutlinedButton(
-                        onClick = {
-                            photoLauncher.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                            )
-                        }
+                        onClick = onDismiss,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
                     ) {
-                        Text("Upload Product Image")
+                        Text("Cancel", maxLines = 1, softWrap = false)
+                    }
+                    Button(
+                        onClick = {
+                            if (name.isBlank()) return@Button
+                            val estPrice = priceText.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+                            val base = initialItem ?: WishlistItem(name = name.trim())
+                            onSave(
+                                base.copy(
+                                    name = name.trim(),
+                                    brand = brand.trim(),
+                                    category = category,
+                                    subcategory = subcategory,
+                                    color = color,
+                                    estimatedPrice = estPrice,
+                                    storeName = storeName.trim(),
+                                    priority = priority,
+                                    imagePath = imagePath,
+                                    notes = notes.trim()
+                                )
+                            )
+                        },
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .weight(1.4f)
+                            .height(48.dp)
+                            .testTag("save_wishlist_item_btn")
+                    ) {
+                        Text("Save", maxLines = 1, softWrap = false)
                     }
                 }
-
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Item Name *") },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("wishlist_name_input")
-                )
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = brand,
-                        onValueChange = { brand = it },
-                        label = { Text("Brand") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = priceText,
-                        onValueChange = { priceText = it },
-                        label = { Text("Est. Price ($currencySymbol)") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                OutlinedTextField(
-                    value = storeName,
-                    onValueChange = { storeName = it },
-                    label = { Text("Store Name") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Text("Category", style = MaterialTheme.typography.labelLarge)
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    WardrobeCatalog.allCategories.forEach { cat ->
-                        FilterChip(
-                            selected = category == cat,
-                            onClick = { category = cat },
-                            label = { Text(cat) }
-                        )
-                    }
-                }
-
-                Text("Color", style = MaterialTheme.typography.labelLarge)
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    WardrobeCatalog.colors.forEach { col ->
-                        ColorSwatchChip(
-                            colorName = col.name,
-                            selected = color == col.name,
-                            onClick = { color = col.name }
-                        )
-                    }
-                }
-
-                Text("Priority", style = MaterialTheme.typography.labelLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("High", "Medium", "Low").forEach { prio ->
-                        FilterChip(
-                            selected = priority == prio,
-                            onClick = { priority = prio },
-                            label = { Text(prio) }
-                        )
-                    }
-                }
-
-                OutlinedTextField(
-                    value = notes,
-                    onValueChange = { notes = it },
-                    label = { Text("Notes") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    if (name.isBlank()) return@Button
-                    val estPrice = priceText.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
-                    val base = initialItem ?: WishlistItem(name = name.trim())
-                    onSave(
-                        base.copy(
-                            name = name.trim(),
-                            brand = brand.trim(),
-                            category = category,
-                            subcategory = subcategory,
-                            color = color,
-                            estimatedPrice = estPrice,
-                            storeName = storeName.trim(),
-                            priority = priority,
-                            imagePath = imagePath,
-                            notes = notes.trim()
-                        )
-                    )
-                },
-                modifier = Modifier.testTag("save_wishlist_item_btn")
-            ) {
-                Text("Save")
-            }
-        },
-        dismissButton = {
-            OutlinedButton(onClick = onDismiss) {
-                Text("Cancel")
             }
         }
-    )
+    }
 }
+

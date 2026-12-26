@@ -3,25 +3,20 @@
 This directory contains static HTML pages ready to host on **GitHub Pages** for Google Play Console compliance (`com.wearly.vxrplm`):
 
 - `index.html` — Legal & Data Deletion Center overview
-- `privacy-policy.html` — Privacy Policy URL
-- `terms.html` — Terms & Conditions URL
+- `privacy-policy.html` — Google Play Privacy Policy URL
 - `delete-account.html` — Google Play Account Deletion URL
 - `delete-data.html` — Google Play Data Deletion URL
+- `terms.html` — Terms & Conditions URL
 - `404.html` — GitHub Pages fallback navigation page
 
-## How to Fix a 404 Error on GitHub Pages
+## How to Publish & Use in Google Play Console
 
-1. Push the project (including this `/docs` folder) to your GitHub repository: `https://github.com/<your-username>/<your-repo>`.
-2. Open your repository on GitHub and go to **Settings -> Pages**.
+1. Push this project to a **public** GitHub repository: `https://github.com/<your-username>/<your-repo>`.
+2. Open your repository on GitHub and go to **Settings → Pages**.
 3. Under **Build and deployment**, set **Source** to **Deploy from a branch**.
-4. Select your default branch (e.g. `main`) and set the folder to **`/docs`** (do NOT leave it as `/ (root)`), then click **Save**.
-5. Wait 1–2 minutes for GitHub Actions to publish your site. Your live base URL will be:
-   - `https://<your-username>.github.io/<your-repo>` (or `https://<your-username>.github.io` if your repo is `<your-username>.github.io`).
-   - Do **not** use `https://github.com/<your-username>/<your-repo>` directly—GitHub Pages URLs always use `.github.io`.
-
-## Updating the URLs Inside Wearly
-
-1. Open **Wearly -> Profile & Settings -> Privacy, Terms & Deletion URLs**.
-2. Tap **Edit GitHub URL**, enter your GitHub username and repository name (or paste your URL), and save.
-3. Tap **Test Live URLs** to confirm every link returns **Live (200 OK)**.
-4. Optionally update `default_github_base_url` in `app/src/main/res/values/strings.xml` to your published `github.io` URL before building your release `.aab`.
+4. Select your default branch (`main`) and set the folder to **`/docs`** (or `/ (root)` — identical files are in both), then click **Save**.
+5. Wait 1–2 minutes for GitHub Pages to finish deploying, then verify each URL opens cleanly in an incognito browser before pasting into Google Play Console:
+   - **Privacy Policy URL:** `https://<your-username>.github.io/<your-repo>/privacy-policy.html`
+   - **Delete Account URL:** `https://<your-username>.github.io/<your-repo>/delete-account.html`
+   - **Delete Data URL:** `https://<your-username>.github.io/<your-repo>/delete-data.html`
+   - Do **not** paste `https://github.com/.../blob/...` — Play Console requires live rendered `.github.io` HTTPS URLs.

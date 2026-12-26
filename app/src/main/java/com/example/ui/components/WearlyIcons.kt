@@ -593,4 +593,73 @@ object WearlyIcons {
             curveTo(8.69f, 18f, 6f, 15.31f, 6f, 12f); close()
         }
     }
+
+    val GridView: ImageVector by lazy {
+        buildIcon("GridView") {
+            moveTo(3f, 3f); verticalLineTo(11f); horizontalLineTo(11f); verticalLineTo(3f); horizontalLineTo(3f); close()
+            moveTo(9f, 9f); horizontalLineTo(5f); verticalLineTo(5f); horizontalLineTo(9f); verticalLineTo(9f); close()
+            moveTo(3f, 13f); verticalLineTo(21f); horizontalLineTo(11f); verticalLineTo(13f); horizontalLineTo(3f); close()
+            moveTo(9f, 19f); horizontalLineTo(5f); verticalLineTo(15f); horizontalLineTo(9f); verticalLineTo(19f); close()
+            moveTo(13f, 3f); verticalLineTo(11f); horizontalLineTo(21f); verticalLineTo(3f); horizontalLineTo(13f); close()
+            moveTo(19f, 9f); horizontalLineTo(15f); verticalLineTo(5f); horizontalLineTo(19f); verticalLineTo(9f); close()
+            moveTo(13f, 13f); verticalLineTo(21f); horizontalLineTo(21f); verticalLineTo(13f); horizontalLineTo(13f); close()
+            moveTo(19f, 19f); horizontalLineTo(15f); verticalLineTo(15f); horizontalLineTo(19f); verticalLineTo(19f); close()
+        }
+    }
+
+    val ViewAgenda: ImageVector by lazy {
+        buildIcon("ViewAgenda") {
+            moveTo(19f, 13f); horizontalLineTo(5f)
+            curveTo(3.9f, 13f, 3f, 13.9f, 3f, 15f); verticalLineTo(19f)
+            curveTo(3f, 20.1f, 3.9f, 21f, 5f, 21f); horizontalLineTo(19f)
+            curveTo(20.1f, 21f, 21f, 20.1f, 21f, 19f); verticalLineTo(15f)
+            curveTo(21f, 13.9f, 20.1f, 13f, 19f, 13f); close()
+            moveTo(19f, 19f); horizontalLineTo(5f); verticalLineTo(15f); horizontalLineTo(19f); verticalLineTo(19f); close()
+            moveTo(19f, 3f); horizontalLineTo(5f)
+            curveTo(3.9f, 3f, 3f, 3.9f, 3f, 5f); verticalLineTo(9f)
+            curveTo(3f, 10.1f, 3.9f, 11f, 5f, 11f); horizontalLineTo(19f)
+            curveTo(20.1f, 11f, 21f, 10.1f, 21f, 9f); verticalLineTo(5f)
+            curveTo(21f, 3.9f, 20.1f, 3f, 19f, 3f); close()
+            moveTo(19f, 9f); horizontalLineTo(5f); verticalLineTo(5f); horizontalLineTo(19f); verticalLineTo(9f); close()
+        }
+    }
+
+    val StarFilled: ImageVector by lazy {
+        buildIcon("StarFilled") {
+            moveTo(12f, 17.27f); lineTo(18.18f, 21f); lineTo(16.54f, 13.97f)
+            lineTo(22f, 9.24f); lineTo(14.81f, 8.63f); lineTo(12f, 2f)
+            lineTo(9.19f, 8.63f); lineTo(2f, 9.24f); lineTo(7.46f, 13.97f)
+            lineTo(5.82f, 21f); close()
+        }
+    }
+
+    val StarOutline: ImageVector by lazy {
+        buildIcon("StarOutline") {
+            moveTo(22f, 9.24f); lineTo(14.81f, 8.62f); lineTo(12f, 2f)
+            lineTo(9.19f, 8.63f); lineTo(2f, 9.24f); lineTo(7.46f, 13.97f)
+            lineTo(5.82f, 21f); lineTo(12f, 17.27f); lineTo(18.18f, 21f)
+            lineTo(16.55f, 13.97f); lineTo(22f, 9.24f); close()
+            moveTo(12f, 15.4f); lineTo(8.24f, 17.67f); lineTo(9.24f, 13.39f)
+            lineTo(5.92f, 10.51f); lineTo(10.3f, 10.13f); lineTo(12f, 6.1f)
+            lineTo(13.71f, 10.14f); lineTo(18.09f, 10.52f); lineTo(14.77f, 13.4f)
+            lineTo(15.77f, 17.68f); lineTo(12f, 15.4f); close()
+        }
+    }
+
+    val StreakFlame: ImageVector by lazy {
+        buildIcon("StreakFlame") {
+            moveTo(13.5f, 0.67f); lineTo(14.24f, 1.28f)
+            curveTo(14.24f, 1.28f, 18.5f, 5.28f, 18.5f, 10.5f)
+            curveTo(18.5f, 12.61f, 17.71f, 14.52f, 16.4f, 16f)
+            curveTo(17.1f, 14.92f, 17.5f, 13.63f, 17.5f, 12.25f)
+            curveTo(17.5f, 8.98f, 15.1f, 6.26f, 12f, 5.75f)
+            curveTo(10.5f, 8.5f, 10.5f, 11.5f, 12.1f, 13.6f)
+            curveTo(10.6f, 12.8f, 9.75f, 11.2f, 9.75f, 9.5f)
+            curveTo(9.75f, 8.6f, 10f, 7.75f, 10.4f, 7f)
+            curveTo(7.8f, 8.3f, 6f, 11f, 6f, 14.1f)
+            curveTo(6f, 18.46f, 9.13f, 22f, 13f, 22f)
+            curveTo(16.87f, 22f, 20f, 18.46f, 20f, 14.1f)
+            curveTo(20f, 7.9f, 14.8f, 2f, 13.5f, 0.67f); close()
+        }
+    }
 }

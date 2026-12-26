@@ -6,14 +6,15 @@
   <title>Delete Account — Wearly</title>
   <style>
     :root {
-      --bg: #faf7f2;
-      --surface: #ffffff;
-      --text: #1c1917;
-      --muted: #57534e;
-      --accent: #7c4a32;
-      --danger: #b91c1c;
-      --danger-soft: #fef2f2;
-      --border: #e7e0d8;
+      --bg: #FAF8F5;
+      --surface: #FFFFFF;
+      --soft: #F3EDE4;
+      --text: #1A1A1A;
+      --muted: #6B6258;
+      --accent: #8C6D3B;
+      --danger: #B91C1C;
+      --danger-soft: #FEF2F2;
+      --border: #ECE6DC;
     }
     * { box-sizing: border-box; }
     body {
@@ -31,28 +32,50 @@
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 18px;
+      border-radius: 20px;
       padding: 28px;
+      box-shadow: 0 2px 10px rgba(26, 26, 26, 0.04);
     }
-    nav a {
+    nav { margin-bottom: 16px; }
+    nav a, a {
       color: var(--accent);
       text-decoration: none;
       font-weight: 600;
-      font-size: 0.92rem;
     }
-    h1 { margin: 12px 0 4px; font-size: 1.9rem; }
+    a:hover { text-decoration: underline; }
+    h1 { margin: 4px 0 6px; font-size: 1.9rem; }
     .meta { color: var(--muted); font-size: 0.92rem; margin-bottom: 20px; }
     .callout {
       background: var(--danger-soft);
-      border: 1px solid #fecaca;
-      border-radius: 12px;
-      padding: 14px 16px;
-      color: #7f1d1d;
+      border: 1px solid #FECACA;
+      border-radius: 14px;
+      padding: 16px 18px;
+      color: #7F1D1D;
       margin: 16px 0 22px;
     }
-    h2 { margin-top: 26px; font-size: 1.2rem; color: var(--accent); }
+    .cta-btn {
+      display: inline-block;
+      background: var(--danger);
+      color: #FFFFFF;
+      padding: 12px 20px;
+      border-radius: 12px;
+      font-weight: 600;
+      margin-top: 8px;
+      text-decoration: none;
+    }
+    .cta-btn:hover {
+      opacity: 0.92;
+      text-decoration: none;
+    }
+    h2 { margin-top: 26px; font-size: 1.18rem; color: var(--accent); }
     ol, ul { padding-left: 20px; }
-    li { margin-bottom: 6px; }
+    li { margin-bottom: 8px; }
+    code {
+      background: var(--soft);
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 0.88em;
+    }
   </style>
 </head>
 <body>
@@ -61,43 +84,58 @@
     <div class="card">
       <h1>Delete Your Wearly Account</h1>
       <p class="meta">
-        App: <strong>Wearly — Digital Wardrobe &amp; Outfit Planner</strong> (<code>com.wearly.vxrplm</code>)
+        App Name: <strong>Wearly</strong> (Android Package: <code>com.wearly.vxrplm</code>)<br />
+        Developer Contact: <a href="mailto:gadgetexplorerpro@gmail.com">gadgetexplorerpro@gmail.com</a>
       </p>
 
       <div class="callout">
         <strong>Immediate &amp; Permanent Action:</strong> Deleting your Wearly account permanently erases your
-        authentication profile, cloud sync records, and on-device wardrobe database and photos. This cannot be undone.
+        Firebase Authentication account, Cloud Firestore records, and all on-device wardrobe data and garment
+        photos. This action cannot be undone.
       </div>
 
-      <h2>Option 1: Delete Directly Inside the Wearly App (Recommended)</h2>
+      <h2>Option 1: Delete Your Account Inside the Wearly App (Instant)</h2>
       <ol>
         <li>Open <strong>Wearly</strong> on your Android device and sign in with your Google account.</li>
-        <li>Navigate to the <strong>Profile</strong> tab (Settings &amp; Profile).</li>
-        <li>Tap <strong>Delete Account &amp; Data</strong> (or tap <strong>Delete Account</strong> in your signed-in account card).</li>
-        <li>Review the summary and confirm <strong>Delete Account</strong>. If Firebase requires a recent login, complete the Google re-authentication prompt to finalize deletion.</li>
+        <li>Open the <strong>Profile</strong> tab (<em>Profile &amp; Settings</em>).</li>
+        <li>Scroll to the bottom and tap <strong>Data &amp; Account Deletion</strong> (or tap <strong>More Account Options &rarr; Data &amp; Account Center</strong> inside your account card).</li>
+        <li>Under <strong>Option 2: Delete Account Permanently</strong>, tap <strong>Delete Account Permanently</strong>.</li>
+        <li>Type <code>DELETE</code> to confirm and tap <strong>Delete Account</strong>. If Google requires a recent login, complete the re-authentication prompt to finalize deletion immediately.</li>
       </ol>
 
-      <h2>Option 2: Request Account Deletion via Email</h2>
+      <h2>Option 2: Request Account Deletion Outside the App (Web / Email)</h2>
       <p>
-        If you no longer have access to the Wearly app on your device, send a deletion request from your
-        registered Google email address to
-        <a href="mailto:gadgetexplorerpro@gmail.com?subject=Wearly%20Account%20Deletion%20Request">gadgetexplorerpro@gmail.com</a>
-        with the subject line <code>Wearly Account Deletion Request</code>. Verified requests are processed
-        within <strong>7 days</strong>.
+        If you have uninstalled Wearly or no longer have access to your device, you can request permanent account
+        deletion directly by sending an email from your registered Google Sign-In address to
+        <a href="mailto:gadgetexplorerpro@gmail.com?subject=Wearly%20Account%20Deletion%20Request&body=Please%20permanently%20delete%20my%20Wearly%20account%20and%20all%20associated%20cloud%20data.%0A%0ARegistered%20Google%20Email%3A%20">gadgetexplorerpro@gmail.com</a>
+        with the subject line <code>Wearly Account Deletion Request</code>.
+      </p>
+      <a class="cta-btn" href="mailto:gadgetexplorerpro@gmail.com?subject=Wearly%20Account%20Deletion%20Request&body=Please%20permanently%20delete%20my%20Wearly%20account%20and%20all%20associated%20cloud%20data.%0A%0ARegistered%20Google%20Email%3A%20">
+        Request Account Deletion via Email
+      </a>
+      <p>
+        Verified web/email deletion requests are completed within <strong>7 days</strong>, and you will receive a
+        confirmation reply once deletion is finished.
       </p>
 
       <h2>What Data Is Deleted</h2>
       <ul>
-        <li><strong>Firebase Authentication Account:</strong> Your Wearly user account UID and Google link.</li>
-        <li><strong>Cloud Firestore Records:</strong> Your <code>/users/{uid}</code> profile document, consent timestamps, and all <code>data_records</code> documents.</li>
-        <li><strong>On-Device Wardrobe Database &amp; Files:</strong> All clothing items, outfits, wear logs, calendar plans, and locally saved garment photos.</li>
+        <li><strong>Firebase Authentication Account:</strong> Your Wearly user account UID, email link, and Google Sign-In session.</li>
+        <li><strong>Cloud Firestore Records:</strong> Your <code>/users/{uid}</code> profile document, legal consent timestamps, wardrobe counters, and all <code>data_records</code> documents.</li>
+        <li><strong>On-Device Wardrobe Database &amp; Files:</strong> All clothing items, locally saved garment photos, saved outfits, calendar plans, wear history, wishlist items, travel packing trips, and optional personal body measurements.</li>
       </ul>
 
-      <h2>Retention &amp; Partial Deletion Alternative</h2>
+      <h2>Data Retention &amp; Subscriptions</h2>
+      <ul>
+        <li><strong>Retention Period:</strong> Wearly retains <strong>no</strong> personal or wardrobe data after account deletion completes (0 days additional retention).</li>
+        <li><strong>Google Play Subscriptions:</strong> Deleting your Wearly account does not automatically cancel an active subscription billed by Google Play. If you subscribed to Wearly Pro, cancel it in <strong>Google Play Store &rarr; Payments &amp; subscriptions</strong>. Google may retain payment transaction records as required by tax or financial law.</li>
+      </ul>
+
+      <h2>Want to Delete Data Without Deleting Your Account?</h2>
       <p>
-        Wearly retains <strong>no</strong> deleted account data once account deletion completes. If you wish to
-        erase your wardrobe and cloud records while keeping your Wearly account active, see our
-        <a href="./delete-data.html">Delete Data</a> instructions instead.
+        If you prefer to wipe your wardrobe items and cloud records while keeping your Wearly account active,
+        follow our <a href="./delete-data.html">Delete Data Only</a> instructions instead. You can also review
+        our <a href="./privacy-policy.html">Privacy Policy</a>.
       </p>
     </div>
   </main>

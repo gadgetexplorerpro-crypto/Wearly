@@ -1,12 +1,11 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Search
@@ -15,8 +14,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.data.local.*
+import com.example.ui.components.LuxuryChip
+import com.example.ui.components.WearlyElevatedCard
 
 @Composable
 fun GlobalSearchDialog(
@@ -90,33 +94,52 @@ fun GlobalSearchDialog(
         }
     }
 
-    AlertDialog(
+    Dialog(
         onDismissRequest = onDismiss,
-        title = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("Global Wardrobe Search", style = MaterialTheme.typography.headlineSmall)
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Default.Close, contentDescription = "Close Search")
-                }
-            }
-        },
-        text = {
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.background,
+            tonalElevation = 2.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 24.dp)
+                .heightIn(min = 380.dp, max = 660.dp)
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 320.dp, max = 520.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Global Search",
+                        style = MaterialTheme.typography.headlineSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp)
+                    )
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.minimumInteractiveComponentSize()
+                    ) {
+                        Icon(Icons.Default.Close, contentDescription = "Close Search")
+                    }
+                }
+
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text("Search clothing, outfits, brands, collections, wishlist...") },
+                    placeholder = { Text("Search clothing, outfits, brands, wishlist...") },
                     leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                     singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("global_search_input")
@@ -124,35 +147,34 @@ fun GlobalSearchDialog(
 
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     listOf("All", "Clothing", "Outfits", "Brands", "Collections", "Wishlist", "Calendar").forEach { tab ->
-                        FilterChip(
+                        LuxuryChip(
+                            label = tab,
                             selected = scopeFilter == tab,
-                            onClick = { scopeFilter = tab },
-                            label = { Text(tab) }
+                            onClick = { scopeFilter = tab }
                         )
                     }
                 }
 
                 LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f)
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.weight(1f).fillMaxWidth()
                 ) {
                     if (matchingClothing.isNotEmpty()) {
                         item {
                             Text("CLOTHING & BRANDS (${matchingClothing.size})", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                         }
                         items(matchingClothing.take(8), key = { "gs_c_${it.id}" }) { item ->
-                            OutlinedCard(
-                                shape = MaterialTheme.shapes.small,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        onDismiss()
-                                        onSelectClothingItem(item)
-                                    }
+                            WearlyElevatedCard(
+                                shape = RoundedCornerShape(14.dp),
+                                shadowElevation = 1.dp,
+                                onClick = {
+                                    onDismiss()
+                                    onSelectClothingItem(item)
+                                },
+                                modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(modifier = Modifier.padding(10.dp)) {
                                     Text(item.name, style = MaterialTheme.typography.titleSmall)
@@ -171,15 +193,14 @@ fun GlobalSearchDialog(
                             Text("OUTFITS (${matchingOutfits.size})", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                         }
                         items(matchingOutfits.take(6), key = { "gs_o_${it.outfit.id}" }) { det ->
-                            OutlinedCard(
-                                shape = MaterialTheme.shapes.small,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        onDismiss()
-                                        onNavigateToSection("OUTFITS")
-                                    }
+                            WearlyElevatedCard(
+                                shape = RoundedCornerShape(14.dp),
+                                shadowElevation = 1.dp,
+                                onClick = {
+                                    onDismiss()
+                                    onNavigateToSection("OUTFITS")
+                                },
+                                modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(modifier = Modifier.padding(10.dp)) {
                                     Text(det.outfit.title, style = MaterialTheme.typography.titleSmall)
@@ -198,15 +219,14 @@ fun GlobalSearchDialog(
                             Text("COLLECTIONS (${matchingCollections.size})", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                         }
                         items(matchingCollections.take(5), key = { "gs_col_${it.collection.id}" }) { col ->
-                            OutlinedCard(
-                                shape = MaterialTheme.shapes.small,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        onDismiss()
-                                        onNavigateToSection("COLLECTIONS")
-                                    }
+                            WearlyElevatedCard(
+                                shape = RoundedCornerShape(14.dp),
+                                shadowElevation = 1.dp,
+                                onClick = {
+                                    onDismiss()
+                                    onNavigateToSection("COLLECTIONS")
+                                },
+                                modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(modifier = Modifier.padding(10.dp)) {
                                     Text(col.collection.name, style = MaterialTheme.typography.titleSmall)
@@ -225,15 +245,14 @@ fun GlobalSearchDialog(
                             Text("WISHLIST (${matchingWishlist.size})", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                         }
                         items(matchingWishlist.take(5), key = { "gs_w_${it.id}" }) { wish ->
-                            OutlinedCard(
-                                shape = MaterialTheme.shapes.small,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        onDismiss()
-                                        onNavigateToSection("WISHLIST")
-                                    }
+                            WearlyElevatedCard(
+                                shape = RoundedCornerShape(14.dp),
+                                shadowElevation = 1.dp,
+                                onClick = {
+                                    onDismiss()
+                                    onNavigateToSection("WISHLIST")
+                                },
+                                modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(modifier = Modifier.padding(10.dp)) {
                                     Text(wish.name, style = MaterialTheme.typography.titleSmall)
@@ -252,15 +271,14 @@ fun GlobalSearchDialog(
                             Text("CALENDAR PLANS (${matchingSchedules.size})", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                         }
                         items(matchingSchedules.take(5), key = { "gs_s_${it.id}" }) { sched ->
-                            OutlinedCard(
-                                shape = MaterialTheme.shapes.small,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        onDismiss()
-                                        onNavigateToSection("CALENDAR")
-                                    }
+                            WearlyElevatedCard(
+                                shape = RoundedCornerShape(14.dp),
+                                shadowElevation = 1.dp,
+                                onClick = {
+                                    onDismiss()
+                                    onNavigateToSection("CALENDAR")
+                                },
+                                modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(modifier = Modifier.padding(10.dp)) {
                                     Text("Planned on ${sched.dateIso}", style = MaterialTheme.typography.titleSmall)
@@ -310,12 +328,17 @@ fun GlobalSearchDialog(
                         }
                     }
                 }
-            }
-        },
-        confirmButton = {
-            Button(onClick = onDismiss) {
-                Text("Close")
+
+                Button(
+                    onClick = onDismiss,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                ) {
+                    Text("Close", maxLines = 1, softWrap = false)
+                }
             }
         }
-    )
+    }
 }

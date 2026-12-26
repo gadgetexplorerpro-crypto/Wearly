@@ -2,7 +2,6 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -22,11 +21,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.data.local.*
 import com.example.ui.components.*
 import java.text.SimpleDateFormat
@@ -55,6 +58,9 @@ fun CalendarScreen(
     var showScheduleDialog by remember { mutableStateOf(false) }
     var scheduleBeingEdited by remember { mutableStateOf<OutfitSchedule?>(null) }
     var historyMonthFilter by remember { mutableStateOf<String?>(null) }
+    var showRotationInsights by remember { mutableStateOf(false) }
+    var showAllHistory by remember { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
 
     val outfitById = remember(outfitsDetailed) { outfitsDetailed.associateBy { it.outfit.id } }
 
@@ -84,6 +90,10 @@ fun CalendarScreen(
         if (historyMonthFilter == null) wearHistory else wearHistory.filter { it.dateIso.startsWith(historyMonthFilter!!) }
     }
 
+    val displayedHistory = remember(filteredHistory, showAllHistory) {
+        if (showAllHistory) filteredHistory.take(25) else filteredHistory.take(4)
+    }
+
     val frequentlyWornItems = remember(clothingItems) {
         clothingItems.filter { !it.isArchived && it.wearCount > 0 }
             .sortedByDescending { it.wearCount }
@@ -100,8 +110,8 @@ fun CalendarScreen(
         modifier = Modifier
             .fillMaxSize()
             .testTag("calendar_screen_list"),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 148.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
         item {
             Row(
@@ -109,27 +119,36 @@ fun CalendarScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp)
+                ) {
                     Text(
                         text = "PLANNER & ROTATION",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "Outfit Calendar & History",
-                        style = MaterialTheme.typography.displaySmall
+                        text = "Calendar",
+                        style = MaterialTheme.typography.headlineLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LuxuryChip(
+                        label = "Month",
                         selected = isMonthlyView,
-                        onClick = { isMonthlyView = true },
-                        label = { Text("Month") }
+                        onClick = { isMonthlyView = true }
                     )
-                    FilterChip(
+                    LuxuryChip(
+                        label = "Week",
                         selected = !isMonthlyView,
-                        onClick = { isMonthlyView = false },
-                        label = { Text("Week") }
+                        onClick = { isMonthlyView = false }
                     )
                 }
             }
@@ -137,10 +156,9 @@ fun CalendarScreen(
 
         // Calendar Card (Monthly or Weekly)
         item {
-            OutlinedCard(
-                shape = MaterialTheme.shapes.large,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface)
+            WearlyElevatedCard(
+                shape = RoundedCornerShape(22.dp),
+                shadowElevation = 2.dp
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     val (year, monthZero) = currentYearMonth
@@ -161,26 +179,27 @@ fun CalendarScreen(
                         IconButton(
                             onClick = {
                                 currentYearMonth = if (monthZero == 0) (year - 1) to 11 else year to (monthZero - 1)
-                            }
+                            },
+                            modifier = Modifier.minimumInteractiveComponentSize()
                         ) {
                             Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous Month")
                         }
                         Text(
                             text = monthName,
-                            style = MaterialTheme.typography.headlineSmall
+                            style = MaterialTheme.typography.titleLarge
                         )
                         IconButton(
                             onClick = {
                                 currentYearMonth = if (monthZero == 11) (year + 1) to 0 else year to (monthZero + 1)
-                            }
+                            },
+                            modifier = Modifier.minimumInteractiveComponentSize()
                         ) {
                             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next Month")
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
-                    // Weekday headers
                     Row(modifier = Modifier.fillMaxWidth()) {
                         listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat").forEach { dayLabel ->
                             Text(
@@ -204,11 +223,11 @@ fun CalendarScreen(
                         rows.forEach { weekRow ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 weekRow.forEach { dayCell ->
                                     if (dayCell == null) {
-                                        Spacer(modifier = Modifier.weight(1f).height(48.dp))
+                                        Spacer(modifier = Modifier.weight(1f).height(52.dp))
                                     } else {
                                         val isSelected = dayCell.dateIso == selectedDateIso
                                         val isToday = dayCell.dateIso == todayIso
@@ -225,7 +244,7 @@ fun CalendarScreen(
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .height(58.dp)
-                                                .clip(RoundedCornerShape(10.dp))
+                                                .clip(RoundedCornerShape(12.dp))
                                                 .background(
                                                     when {
                                                         isSelected -> MaterialTheme.colorScheme.primary
@@ -234,7 +253,7 @@ fun CalendarScreen(
                                                     }
                                                 )
                                                 .clickable { selectedDateIso = dayCell.dateIso }
-                                                .padding(3.dp),
+                                                .padding(4.dp),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Column(
@@ -248,7 +267,7 @@ fun CalendarScreen(
                                                     color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                                                 )
                                                 if (thumbOutfit != null) {
-                                                    Spacer(modifier = Modifier.height(2.dp))
+                                                    Spacer(modifier = Modifier.height(3.dp))
                                                     if (leadPhotoFile != null && leadPhotoFile.exists()) {
                                                         LocalFileImage(
                                                             file = leadPhotoFile,
@@ -256,12 +275,7 @@ fun CalendarScreen(
                                                             contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                                                             modifier = Modifier
                                                                 .size(22.dp)
-                                                                .clip(RoundedCornerShape(5.dp))
-                                                                .border(
-                                                                    1.dp,
-                                                                    if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.outline,
-                                                                    RoundedCornerShape(5.dp)
-                                                                )
+                                                                .clip(RoundedCornerShape(6.dp))
                                                         )
                                                     } else if (leadPiece != null) {
                                                         val swatchColor = com.example.data.model.WardrobeCatalog
@@ -269,23 +283,18 @@ fun CalendarScreen(
                                                         Box(
                                                             modifier = Modifier
                                                                 .size(20.dp)
-                                                                .clip(RoundedCornerShape(5.dp))
+                                                                .clip(RoundedCornerShape(6.dp))
                                                                 .background(swatchColor)
-                                                                .border(
-                                                                    1.dp,
-                                                                    if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.outline,
-                                                                    RoundedCornerShape(5.dp)
-                                                                )
                                                         )
                                                     }
                                                 } else if (wornOnDay) {
-                                                    Spacer(modifier = Modifier.height(3.dp))
+                                                    Spacer(modifier = Modifier.height(4.dp))
                                                     Box(
                                                         modifier = Modifier
-                                                            .size(7.dp)
+                                                            .size(6.dp)
                                                             .clip(CircleShape)
                                                             .background(
-                                                                if (isSelected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.secondary
+                                                                if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.secondary
                                                             )
                                                     )
                                                 }
@@ -307,15 +316,24 @@ fun CalendarScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 10.dp)
+                ) {
                     Text(
                         text = "SELECTED DATE • $selectedDateIso",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "Planned Outfits & Wear Log",
-                        style = MaterialTheme.typography.headlineSmall
+                        text = "Planned Outfits",
+                        style = MaterialTheme.typography.headlineMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 Button(
@@ -323,13 +341,15 @@ fun CalendarScreen(
                         scheduleBeingEdited = null
                         showScheduleDialog = true
                     },
+                    shape = RoundedCornerShape(16.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
                     modifier = Modifier
-                        .minimumInteractiveComponentSize()
+                        .height(44.dp)
                         .testTag("schedule_outfit_for_date_button")
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Schedule Look")
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Schedule", maxLines = 1, softWrap = false)
                 }
             }
         }
@@ -339,7 +359,7 @@ fun CalendarScreen(
                 EditorialEmptyStateCard(
                     icon = WearlyIcons.EventAvailable,
                     title = "No Outfit Planned for $selectedDateIso",
-                    subtitle = "Schedule a saved outfit for this date, set a morning notification reminder, or record what you wore.",
+                    subtitle = "Schedule a saved outfit for this date, set a morning reminder, or record what you wore.",
                     primaryButtonText = "Schedule Outfit",
                     onPrimaryClick = {
                         scheduleBeingEdited = null
@@ -352,21 +372,27 @@ fun CalendarScreen(
             items(schedulesForSelectedDate, key = { "sched_${it.id}" }) { sched ->
                 val detailed = outfitById[sched.outfitId]
                 if (detailed != null) {
-                    OutlinedCard(
-                        shape = MaterialTheme.shapes.large,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                    WearlyElevatedCard(
+                        shape = RoundedCornerShape(22.dp),
+                        shadowElevation = 2.dp
                     ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 OutfitCollagePreview(
                                     items = detailed.items.map { it.second },
-                                    modifier = Modifier.size(78.dp)
+                                    modifier = Modifier.size(80.dp)
                                 )
                                 Spacer(modifier = Modifier.width(14.dp))
-                                Column(modifier = Modifier.weight(1f)) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
                                     Text(
                                         text = buildString {
                                             append("SCHEDULED")
@@ -374,56 +400,73 @@ fun CalendarScreen(
                                             if (sched.recurrenceRule != "None") append(" • ${sched.recurrenceRule.uppercase()}")
                                         },
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary
+                                        color = MaterialTheme.colorScheme.primary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
                                         text = detailed.outfit.title,
-                                        style = MaterialTheme.typography.titleLarge
+                                        style = MaterialTheme.typography.titleLarge,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                     if (sched.notes.isNotBlank()) {
                                         Text(
                                             text = sched.notes,
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                     if (sched.reminderEnabled) {
                                         Text(
-                                            text = "Reminder set for ${sched.reminderTime}",
+                                            text = "Reminder at ${sched.reminderTime}",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
                                 }
                             }
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Button(
                                     onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                         onMarkOutfitWorn(detailed.outfit, selectedDateIso, sched.notes)
                                     },
-                                    modifier = Modifier.weight(1.3f)
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(48.dp)
                                 ) {
-                                    Text("Mark Worn")
+                                    Text("Mark Worn Today", maxLines = 1, softWrap = false)
                                 }
-                                OutlinedButton(
-                                    onClick = {
-                                        scheduleBeingEdited = sched
-                                        showScheduleDialog = true
-                                    },
-                                    modifier = Modifier.weight(1f)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
-                                    Text("Edit")
-                                }
-                                OutlinedButton(
-                                    onClick = { onDeleteSchedule(sched) },
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Text("Remove")
+                                    OutlinedButton(
+                                        onClick = {
+                                            scheduleBeingEdited = sched
+                                            showScheduleDialog = true
+                                        },
+                                        shape = RoundedCornerShape(14.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(44.dp)
+                                    ) {
+                                        Text("Edit", maxLines = 1, softWrap = false)
+                                    }
+                                    OutlinedButton(
+                                        onClick = { onDeleteSchedule(sched) },
+                                        shape = RoundedCornerShape(14.dp),
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(44.dp)
+                                    ) {
+                                        Text("Remove", maxLines = 1, softWrap = false)
+                                    }
                                 }
                             }
                         }
@@ -432,14 +475,14 @@ fun CalendarScreen(
             }
 
             items(historyForSelectedDate, key = { "hist_day_${it.id}" }) { record ->
-                OutlinedCard(
-                    shape = MaterialTheme.shapes.medium,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                WearlyElevatedCard(
+                    shape = RoundedCornerShape(18.dp),
+                    shadowElevation = 1.dp
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(12.dp),
+                            .padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
@@ -471,29 +514,21 @@ fun CalendarScreen(
             }
         }
 
-        // Section 8: Outfit & Item Usage History Overview
+        // Rotation Insights stacked cleanly in an expandable section so 360dp phones never squeeze 2 narrow columns
         item {
-            EditorialSectionHeader(
-                overline = "ROTATION INSIGHTS",
-                title = "Frequently Worn & Unworn Pieces"
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            WearlyExpandableSectionCard(
+                title = "Rotation Insights",
+                subtitle = "${frequentlyWornItems.size} top worn • ${unwornRecentlyItems.size} unworn",
+                expanded = showRotationInsights,
+                onToggle = { showRotationInsights = !showRotationInsights }
             ) {
-                OutlinedCard(
-                    shape = MaterialTheme.shapes.medium,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            text = "MOST WORN",
+                            text = "MOST WORN PIECES",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary
                         )
-                        Spacer(modifier = Modifier.height(6.dp))
                         if (frequentlyWornItems.isEmpty()) {
                             Text(
                                 text = "Mark outfits or items worn to track top pieces.",
@@ -502,29 +537,35 @@ fun CalendarScreen(
                             )
                         } else {
                             frequentlyWornItems.forEach { item ->
-                                Text(
-                                    text = "• ${item.name} (${item.wearCount}x)",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = item.name,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                    )
+                                    Text(
+                                        text = "${item.wearCount}x",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
                             }
                         }
                     }
-                }
 
-                OutlinedCard(
-                    shape = MaterialTheme.shapes.medium,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
                             text = "NOT WORN RECENTLY",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary
                         )
-                        Spacer(modifier = Modifier.height(6.dp))
                         if (unwornRecentlyItems.isEmpty()) {
                             Text(
                                 text = "Add clothing items to monitor unworn pieces.",
@@ -533,12 +574,23 @@ fun CalendarScreen(
                             )
                         } else {
                             unwornRecentlyItems.forEach { item ->
-                                Text(
-                                    text = "• ${item.name} (${item.wearCount}x)",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = item.name,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                    )
+                                    Text(
+                                        text = "${item.wearCount}x",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                         }
                     }
@@ -548,27 +600,34 @@ fun CalendarScreen(
 
         // Complete Outfit History by Month
         item {
-            EditorialSectionHeader(
-                overline = "CHRONOLOGICAL LOG",
-                title = "Outfit History by Month (${filteredHistory.size})"
-            )
-            if (distinctHistoryMonths.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    FilterChip(
-                        selected = historyMonthFilter == null,
-                        onClick = { historyMonthFilter = null },
-                        label = { Text("All Months") }
-                    )
-                    distinctHistoryMonths.forEach { m ->
-                        FilterChip(
-                            selected = historyMonthFilter == m,
-                            onClick = { historyMonthFilter = if (historyMonthFilter == m) null else m },
-                            label = { Text(m) }
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                EditorialSectionHeader(
+                    overline = "CHRONOLOGICAL LOG",
+                    title = "Outfit History (${filteredHistory.size})",
+                    actionLabel = if (filteredHistory.size > 4) {
+                        if (showAllHistory) "Show Less" else "See All"
+                    } else null,
+                    onActionClick = if (filteredHistory.size > 4) {
+                        { showAllHistory = !showAllHistory }
+                    } else null
+                )
+                if (distinctHistoryMonths.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        LuxuryChip(
+                            label = "All Months",
+                            selected = historyMonthFilter == null,
+                            onClick = { historyMonthFilter = null }
                         )
+                        distinctHistoryMonths.forEach { m ->
+                            LuxuryChip(
+                                label = m,
+                                selected = historyMonthFilter == m,
+                                onClick = { historyMonthFilter = if (historyMonthFilter == m) null else m }
+                            )
+                        }
                     }
                 }
             }
@@ -576,10 +635,7 @@ fun CalendarScreen(
 
         if (filteredHistory.isEmpty()) {
             item {
-                OutlinedCard(
-                    shape = MaterialTheme.shapes.medium,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                ) {
+                WearlyElevatedCard(shape = RoundedCornerShape(20.dp), shadowElevation = 1.dp) {
                     Text(
                         text = "No wear records logged yet. Mark any outfit or clothing piece as worn to build your monthly wear history.",
                         style = MaterialTheme.typography.bodyMedium,
@@ -589,18 +645,18 @@ fun CalendarScreen(
                 }
             }
         } else {
-            items(filteredHistory.take(20), key = { "hist_all_${it.id}" }) { record ->
-                OutlinedCard(
-                    shape = MaterialTheme.shapes.medium,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                ) {
+            items(displayedHistory, key = { "hist_all_${it.id}" }) { record ->
+                WearlyElevatedCard(shape = RoundedCornerShape(18.dp), shadowElevation = 1.dp) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(12.dp),
+                            .padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
                             Text(
                                 text = "${record.dateIso} • ${record.occasion.uppercase()}",
                                 style = MaterialTheme.typography.labelSmall,
@@ -608,13 +664,17 @@ fun CalendarScreen(
                             )
                             Text(
                                 text = record.title,
-                                style = MaterialTheme.typography.titleMedium
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             if (record.notes.isNotBlank()) {
                                 Text(
                                     text = record.notes,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -680,7 +740,6 @@ private fun buildCalendarDays(
 
     if (isMonthly) return allCells
 
-    // Weekly slice containing selectedDateIso (or first week of month)
     val weeks = allCells.chunked(7)
     return weeks.firstOrNull { week -> week.any { it?.dateIso == selectedDateIso } }
         ?: weeks.firstOrNull()
@@ -715,152 +774,208 @@ private fun ScheduleOutfitDialog(
     var reminderEnabled by remember { mutableStateOf(initialSchedule?.reminderEnabled ?: true) }
     var reminderTime by remember { mutableStateOf(initialSchedule?.reminderTime ?: "08:00") }
 
-    AlertDialog(
+    Dialog(
         onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = if (initialSchedule == null) "Schedule Outfit Plan" else "Edit Scheduled Plan",
-                style = MaterialTheme.typography.headlineSmall
-            )
-        },
-        text = {
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 2.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 24.dp)
+                .heightIn(max = 700.dp)
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(20.dp)
             ) {
-                OutlinedTextField(
-                    value = dateIso,
-                    onValueChange = { dateIso = it },
-                    label = { Text("Date (YYYY-MM-DD)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Text("Select Saved Outfit", style = MaterialTheme.typography.labelLarge)
-                if (outfitsDetailed.isEmpty()) {
-                    Text(
-                        text = "No saved outfits yet. Create an outfit in the Outfits tab first.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                } else {
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        outfitsDetailed.forEach { detailed ->
-                            val isSelected = selectedOutfitId == detailed.outfit.id
-                            OutlinedCard(
-                                shape = MaterialTheme.shapes.small,
-                                border = BorderStroke(
-                                    width = if (isSelected) 2.dp else 1.dp,
-                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-                                ),
-                                modifier = Modifier
-                                    .width(124.dp)
-                                    .clickable { selectedOutfitId = detailed.outfit.id }
-                            ) {
-                                Column(modifier = Modifier.padding(8.dp)) {
-                                    OutfitCollagePreview(
-                                        items = detailed.items.map { it.second },
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(74.dp)
-                                    )
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(
-                                        text = detailed.outfit.title,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                OutlinedTextField(
-                    value = occasionLabel,
-                    onValueChange = { occasionLabel = it },
-                    label = { Text("Special Occasion / Event Label") },
-                    placeholder = { Text("e.g., Client Presentation, Dinner Party") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Text("Recurring Schedule", style = MaterialTheme.typography.labelLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("None", "Weekly", "Monthly").forEach { rule ->
-                        FilterChip(
-                            selected = recurrenceRule == rule,
-                            onClick = { recurrenceRule = rule },
-                            label = { Text(rule) }
-                        )
-                    }
-                }
-
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Outfit Notification Reminder", style = MaterialTheme.typography.bodyMedium)
-                    Switch(checked = reminderEnabled, onCheckedChange = { reminderEnabled = it })
+                    Text(
+                        text = if (initialSchedule == null) "Schedule Outfit Plan" else "Edit Scheduled Plan",
+                        style = MaterialTheme.typography.headlineMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp)
+                    )
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.minimumInteractiveComponentSize()
+                    ) {
+                        Icon(Icons.Default.Close, contentDescription = "Close")
+                    }
                 }
 
-                if (reminderEnabled) {
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
                     OutlinedTextField(
-                        value = reminderTime,
-                        onValueChange = { reminderTime = it },
-                        label = { Text("Reminder Time (HH:mm)") },
+                        value = dateIso,
+                        onValueChange = { dateIso = it },
+                        label = { Text("Date (YYYY-MM-DD)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Select Saved Outfit", style = MaterialTheme.typography.labelLarge)
+                        if (outfitsDetailed.isEmpty()) {
+                            Text(
+                                text = "No saved outfits yet. Create an outfit in the Outfits tab first.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        } else {
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                outfitsDetailed.forEach { detailed ->
+                                    val isSelected = selectedOutfitId == detailed.outfit.id
+                                    WearlyElevatedCard(
+                                        shape = RoundedCornerShape(16.dp),
+                                        border = if (isSelected) {
+                                            BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+                                        } else {
+                                            null
+                                        },
+                                        shadowElevation = 1.dp,
+                                        onClick = { selectedOutfitId = detailed.outfit.id },
+                                        modifier = Modifier.width(126.dp)
+                                    ) {
+                                        Column(modifier = Modifier.padding(10.dp)) {
+                                            OutfitCollagePreview(
+                                                items = detailed.items.map { it.second },
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(74.dp)
+                                            )
+                                            Spacer(modifier = Modifier.height(6.dp))
+                                            Text(
+                                                text = detailed.outfit.title,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = occasionLabel,
+                        onValueChange = { occasionLabel = it },
+                        label = { Text("Special Occasion / Event Label") },
+                        placeholder = { Text("e.g., Client Presentation, Dinner Party") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Recurring Schedule", style = MaterialTheme.typography.labelLarge)
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf("None", "Weekly", "Monthly").forEach { rule ->
+                                LuxuryChip(
+                                    label = rule,
+                                    selected = recurrenceRule == rule,
+                                    onClick = { recurrenceRule = rule }
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Outfit Notification Reminder", style = MaterialTheme.typography.bodyLarge)
+                        Switch(checked = reminderEnabled, onCheckedChange = { reminderEnabled = it })
+                    }
+
+                    if (reminderEnabled) {
+                        OutlinedTextField(
+                            value = reminderTime,
+                            onValueChange = { reminderTime = it },
+                            label = { Text("Reminder Time (HH:mm)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
+                    OutlinedTextField(
+                        value = notes,
+                        onValueChange = { notes = it },
+                        label = { Text("Personal Notes") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
 
-                OutlinedTextField(
-                    value = notes,
-                    onValueChange = { notes = it },
-                    label = { Text("Personal Notes") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val trimmedDate = dateIso.trim()
-                    if (!Regex("""^\d{4}-\d{2}-\d{2}$""").matches(trimmedDate)) {
-                        onShowMessage("Please use YYYY-MM-DD date format (e.g., 2026-12-05).")
-                        return@Button
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                    ) {
+                        Text("Cancel", maxLines = 1, softWrap = false)
                     }
-                    if (selectedOutfitId == 0L) {
-                        onShowMessage("Please create and select an outfit first.")
-                        return@Button
+                    Button(
+                        onClick = {
+                            val trimmedDate = dateIso.trim()
+                            if (!Regex("""^\d{4}-\d{2}-\d{2}$""").matches(trimmedDate)) {
+                                onShowMessage("Please use YYYY-MM-DD date format (e.g., 2026-12-05).")
+                                return@Button
+                            }
+                            if (selectedOutfitId == 0L) {
+                                onShowMessage("Please create and select an outfit first.")
+                                return@Button
+                            }
+                            onSave(
+                                trimmedDate,
+                                selectedOutfitId,
+                                occasionLabel.trim(),
+                                notes.trim(),
+                                recurrenceRule,
+                                reminderEnabled,
+                                reminderTime.trim()
+                            )
+                        },
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .weight(1.4f)
+                            .height(48.dp)
+                            .testTag("confirm_schedule_outfit_btn")
+                    ) {
+                        Text("Save Plan", maxLines = 1, softWrap = false)
                     }
-                    onSave(
-                        trimmedDate,
-                        selectedOutfitId,
-                        occasionLabel.trim(),
-                        notes.trim(),
-                        recurrenceRule,
-                        reminderEnabled,
-                        reminderTime.trim()
-                    )
-                },
-                modifier = Modifier.testTag("confirm_schedule_outfit_btn")
-            ) {
-                Text("Save Plan")
-            }
-        },
-        dismissButton = {
-            OutlinedButton(onClick = onDismiss) {
-                Text("Cancel")
+                }
             }
         }
-    )
+    }
 }
+

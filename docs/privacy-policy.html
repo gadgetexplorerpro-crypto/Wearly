@@ -6,12 +6,13 @@
   <title>Privacy Policy — Wearly</title>
   <style>
     :root {
-      --bg: #faf7f2;
-      --surface: #ffffff;
-      --text: #1c1917;
-      --muted: #57534e;
-      --accent: #7c4a32;
-      --border: #e7e0d8;
+      --bg: #FAF8F5;
+      --surface: #FFFFFF;
+      --soft: #F3EDE4;
+      --text: #1A1A1A;
+      --muted: #6B6258;
+      --accent: #8C6D3B;
+      --border: #ECE6DC;
     }
     * { box-sizing: border-box; }
     body {
@@ -29,20 +30,28 @@
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 18px;
+      border-radius: 20px;
       padding: 28px;
+      box-shadow: 0 2px 10px rgba(26, 26, 26, 0.04);
     }
-    nav a {
+    nav { margin-bottom: 16px; }
+    nav a, a {
       color: var(--accent);
       text-decoration: none;
       font-weight: 600;
-      font-size: 0.92rem;
     }
-    h1 { margin: 12px 0 4px; font-size: 1.9rem; }
+    a:hover { text-decoration: underline; }
+    h1 { margin: 4px 0 6px; font-size: 1.9rem; }
     .meta { color: var(--muted); font-size: 0.92rem; margin-bottom: 24px; }
-    h2 { margin-top: 26px; font-size: 1.2rem; color: var(--accent); }
+    h2 { margin-top: 26px; font-size: 1.18rem; color: var(--accent); }
     ul { padding-left: 20px; }
-    li { margin-bottom: 6px; }
+    li { margin-bottom: 8px; }
+    code {
+      background: var(--soft);
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 0.88em;
+    }
   </style>
 </head>
 <body>
@@ -51,61 +60,85 @@
     <div class="card">
       <h1>Privacy Policy</h1>
       <p class="meta">
-        App: <strong>Wearly — Digital Wardrobe &amp; Outfit Planner</strong> (<code>com.wearly.vxrplm</code>)<br />
+        App Name: <strong>Wearly</strong> (Android Package: <code>com.wearly.vxrplm</code>)<br />
+        Developer Contact: <a href="mailto:gadgetexplorerpro@gmail.com">gadgetexplorerpro@gmail.com</a><br />
         Version 1.0 &middot; Effective Date: December 2026
+      </p>
+
+      <p>
+        This Privacy Policy explains how <strong>Wearly</strong> collects, uses, stores, and deletes your
+        information when you use the Wearly Android application. Wearly is built with a privacy-first design:
+        your clothing photos, outfits, and optional personal measurements are stored privately on your device,
+        and you can erase your data or delete your account at any time.
       </p>
 
       <h2>1. Information We Collect</h2>
       <ul>
-        <li><strong>Google Account Information:</strong> When you sign in with Google via Jetpack Credential Manager and Firebase Authentication, we receive your unique Firebase User ID (UID), display name, email address, and profile photo URL to identify your account.</li>
-        <li><strong>Wardrobe &amp; Planning Metadata:</strong> Summary counts of your wardrobe items, saved outfits, planned calendar looks, and legal consent timestamps stored in Cloud Firestore so your account profile stays in sync.</li>
-        <li><strong>On-Device Wardrobe Photos &amp; Items:</strong> Clothing photos you add from your camera or photo picker, outfit combinations, and calendar entries are stored privately in Wearly's on-device database and internal app storage.</li>
+        <li><strong>Google Account Information:</strong> When you sign in with Google via Jetpack Credential Manager and Google Firebase Authentication, Wearly receives your Firebase User ID (UID), display name, email address, and profile photo URL to authenticate and identify your account.</li>
+        <li><strong>Cloud Account Summary:</strong> Your user profile summary, legal consent timestamps, wardrobe item and outfit count summaries, and sync activity records are stored in Google Cloud Firestore under your private user document.</li>
+        <li><strong>On-Device Wardrobe Content &amp; Measurements:</strong> Clothing photos you capture or select, garment metadata (category, color, brand, season, price), saved outfits, calendar plans, wear history, wishlist entries, travel packing lists, and optional personal body measurements are stored privately in Wearly's on-device Room SQLite database and internal app storage.</li>
+        <li><strong>AI Stylist Prompts &amp; Optional Photos:</strong> When you actively send a message or attach a photo in the in-app AI Personal Stylist, that prompt, relevant text summary of your wardrobe style preferences, and attached image are transmitted over HTTPS to Google's Gemini API via Firebase AI Logic solely to generate your requested styling advice.</li>
+        <li><strong>App Integrity &amp; Subscriptions:</strong> Firebase App Check verifies app authenticity to prevent abuse. Optional Wearly Pro subscriptions are processed directly by Google Play Billing; Wearly does not collect or store your payment card details.</li>
       </ul>
 
       <h2>2. How We Use Information</h2>
       <ul>
-        <li>Authenticate your session securely using Google Sign-In and protect your account.</li>
-        <li>Display your profile details and maintain your Wardrobe account preferences.</li>
-        <li>Record your acceptance of our Privacy Policy and Terms &amp; Conditions.</li>
-        <li>Honor your in-app requests to delete your stored data or delete your entire account.</li>
+        <li>Authenticate your Wearly account securely via Google Sign-In.</li>
+        <li>Organize your digital closet, outfit studio, calendar schedule, wardrobe statistics, wishlist, and travel packing lists.</li>
+        <li>Deliver personalized AI Stylist recommendations when you initiate a chat request.</li>
+        <li>Verify subscription entitlement for optional Wearly Pro features via Google Play Billing.</li>
+        <li>Record your acceptance of this Privacy Policy and our Terms &amp; Conditions, and process your data or account deletion requests.</li>
       </ul>
-
-      <h2>3. Data Storage, Security &amp; Third-Party Services</h2>
       <p>
-        Authentication and cloud account metadata use <strong>Google Firebase Authentication</strong> and
-        <strong>Google Cloud Firestore</strong>. Access to Firestore documents is strictly restricted by
-        zero-trust security rules so only the authenticated owner (<code>request.auth.uid == userId</code>)
-        can read, create, update, or delete their own records. We do not sell your personal information or
-        share your wardrobe photos with third-party advertisers.
+        <strong>No Sale or Ad Tracking:</strong> Wearly does not sell, rent, or share your personal information,
+        wardrobe photos, or measurements with third-party data brokers or advertising networks.
       </p>
 
-      <h2>4. Permissions We Request</h2>
+      <h2>3. Data Storage, Security &amp; Third-Party Service Providers</h2>
+      <p>
+        All network communications are encrypted in transit using HTTPS/TLS. Cloud services are provided by
+        <strong>Google Firebase</strong> (Firebase Authentication, Cloud Firestore, Firebase App Check, and
+        Firebase AI Logic) and <strong>Google Play Billing</strong>. Cloud Firestore enforces strict zero-trust
+        owner-only security rules (<code>request.auth.uid == userId</code>), ensuring no other user can read,
+        modify, or delete your account records.
+      </p>
+
+      <h2>4. Android Permissions We Request</h2>
       <ul>
-        <li><strong>Internet:</strong> Required for Google Sign-In, Cloud Firestore sync, and opening external legal links.</li>
-        <li><strong>Camera &amp; Photo Picker:</strong> Requested only when you choose to photograph or pick clothing items; photos stay in private app storage on your device.</li>
-        <li><strong>Notifications (Optional):</strong> Used only if you enable outfit reminders.</li>
+        <li><strong>Internet &amp; Network State:</strong> Required for Google Sign-In, Cloud Firestore sync, and AI Personal Stylist responses.</li>
+        <li><strong>Camera (Optional):</strong> Requested only when you choose to take a photo of a garment inside Wearly. Photos are saved in private app storage on your device.</li>
+        <li><strong>Android Photo Picker:</strong> Uses Android's zero-permission Photo Picker so you can select specific garment photos without granting broad gallery or storage access.</li>
+        <li><strong>Notifications (Optional):</strong> Requested only if you enable outfit or wardrobe reminders in Settings.</li>
       </ul>
 
-      <h2>5. Your Rights: Delete Data or Delete Account</h2>
+      <h2>5. Data Retention &amp; Your Deletion Rights</h2>
       <p>
-        You remain in full control of your information and can erase it immediately inside the Wearly app
-        under <strong>Profile &amp; Settings &rarr; Account &amp; Data Deletion</strong>:
+        We retain your cloud account summary only while your Wearly account remains active. You can delete your
+        data or permanently delete your entire account immediately inside the Wearly app under
+        <strong>Profile &rarr; Data &amp; Account Deletion</strong>, or by requesting deletion outside the app:
       </p>
       <ul>
-        <li><a href="./delete-data.html">Delete Data Only</a> — removes all wardrobe items, outfits, local photos, and cloud metadata records while keeping your Wearly account active.</li>
-        <li><a href="./delete-account.html">Delete Account</a> — permanently deletes all local and cloud data plus your Firebase Authentication account record.</li>
+        <li><a href="./delete-data.html">Delete Data Only (Keep Account)</a> — immediately removes all local wardrobe items, photos, outfits, schedules, wishlist items, trips, personal measurements, and cloud <code>data_records</code> while keeping your Google Sign-In account active.</li>
+        <li><a href="./delete-account.html">Delete Account Permanently</a> — permanently deletes all local and cloud wardrobe data, your Firestore user document, and your Firebase Authentication account record.</li>
       </ul>
 
       <h2>6. Children's Privacy</h2>
       <p>
-        Wearly is not directed to children under 13 (or the minimum digital consent age in your jurisdiction),
-        and we do not knowingly collect personal data from children.
+        Wearly is not directed to children under 13 years of age (or the applicable minimum age of digital consent
+        in your region), and we do not knowingly collect personal information from children. If you believe a child
+        has provided personal information, please contact us so we can promptly delete it.
       </p>
 
-      <h2>7. Contact Us</h2>
+      <h2>7. Changes to This Policy</h2>
       <p>
-        If you have questions about this Privacy Policy or need assistance with a data deletion request,
-        contact the developer at
+        We may update this Privacy Policy periodically to reflect app improvements or legal requirements. Any
+        changes will be posted on this page with an updated effective date and version number.
+      </p>
+
+      <h2>8. Contact Us</h2>
+      <p>
+        If you have questions about this Privacy Policy or wish to exercise your privacy or deletion rights,
+        contact the Wearly developer team at
         <a href="mailto:gadgetexplorerpro@gmail.com">gadgetexplorerpro@gmail.com</a>.
       </p>
     </div>

@@ -24,7 +24,6 @@ data class UserAccount(
     val acceptedTermsVersion: String = "1.0",
     val wardrobeItemCount: Long = 0L,
     val outfitCount: Long = 0L,
-    val githubLegalBaseUrl: String? = null,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
